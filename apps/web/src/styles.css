@@ -1,0 +1,180 @@
+/*
+ * Tokens first: views use these, never raw colours. The values come from the @theyockaman/ui
+ * design tokens (vendor/), which follow the system's light or dark mode; the app's short names
+ * below point at them. To give the app its own accent, override --yk-color-primary (with -hover,
+ * -primary-text and -focus) for light and dark after the import. Rules: ui-kit's design principles.
+ */
+@import "../vendor/ui-kit-tokens-1fbb538.css";
+
+/* Re-declared on [data-theme] too, so a section forced to light or dark gets the right values. */
+:root, [data-theme] {
+  --bg: var(--yk-color-bg);
+  --surface: var(--yk-color-surface);
+  --surface-2: var(--yk-color-surface-2);
+  --text: var(--yk-color-text);
+  --muted: var(--yk-color-muted);
+  --border: var(--yk-color-border);
+  --accent: var(--yk-color-primary);
+  --accent-hover: var(--yk-color-primary-hover);
+  --accent-text: var(--yk-color-primary-text);
+  --focus: var(--yk-color-focus);
+  --danger: var(--yk-color-danger);
+  /* The kit's light success green (#16a34a) is 3.3:1 on white, too light for text, so `ok` keeps its own. */
+  --ok: #1f7a3d;
+  --radius: var(--yk-radius-md);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) { --ok: var(--yk-color-success); }
+}
+[data-theme=dark] { --ok: var(--yk-color-success); }
+
+:root {
+  font-family: var(--yk-font);
+  line-height: 1.5;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+a { color: var(--accent); }
+
+/* Keyboard focus: a 2px accent ring, offset 2px. Never shown on mouse click. */
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+:focus:not(:focus-visible) { outline: none; }
+
+.app-header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; /* wraps rather than overflow */
+  padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); background: var(--surface);
+}
+.app-header nav { display: flex; gap: 1rem; }
+.app-header nav a { text-decoration: none; color: var(--muted); border-radius: var(--yk-radius-sm); }
+.app-header nav a:hover { color: var(--text); }
+.app-header nav a.active { color: var(--text); font-weight: 600; }
+.app-header .commands-button {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 0.5rem; align-self: center;
+  padding: 0.3rem 0.6rem; color: var(--muted); font-size: 0.9rem;
+}
+
+kbd {
+  font: inherit; font-size: 0.8em; padding: 0.05rem 0.35rem; border: 1px solid var(--border);
+  border-bottom-width: 2px; border-radius: var(--yk-radius-sm); background: var(--bg); color: var(--muted);
+}
+
+.app-header .account { gap: 0.75rem; } /* after the Commands button, which pushes both right */
+.badge {
+  display: inline-block; min-width: 1.25rem; margin-left: 0.35rem; padding: 0 0.35rem; border-radius: 999px;
+  background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: 600; line-height: 1.25rem; text-align: center;
+}
+.list.notifications { list-style: none; padding-left: 0; }
+.notification { padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+.notification.unread .title { font-weight: 600; }
+.notification .title { margin: 0; }
+.notification p { margin: 0.25rem 0; }
+.checkbox { display: flex; align-items: center; gap: 0.5rem; }
+
+.data-table .scroll { overflow-x: auto; }
+table.data { width: 100%; border-collapse: collapse; }
+table.data caption { text-align: left; font-weight: 600; padding-bottom: 0.5rem; }
+table.data th, table.data td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); }
+table.data th { color: var(--muted); font-weight: 600; }
+table.data button.sort { background: none; border: none; color: inherit; font: inherit; padding: 0; }
+table.data button.sort:focus-visible, .pager button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.data-table[aria-busy="true"] tbody { opacity: 0.6; }
+.data-table input[type="search"] { align-self: stretch; }
+.pager { flex-wrap: wrap; }
+ul.changes { margin: 0; padding: 0; list-style: none; }
+ul.changes li { overflow-wrap: anywhere; }
+details > summary { cursor: pointer; color: var(--accent); }
+details[open] > summary { margin-bottom: 0.75rem; }
+
+.view { max-width: 48rem; margin: 0 auto; padding: 1rem; }
+.stack { display: flex; flex-direction: column; gap: 0.75rem; }
+.row { display: flex; align-items: center; gap: 1rem; }
+.muted { color: var(--muted); }
+.ok { color: var(--ok); }
+.error { color: var(--danger); }
+.body { white-space: pre-wrap; }
+
+.fields { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
+.field { display: contents; }
+.field dt { color: var(--muted); }
+.field dd { margin: 0; }
+
+.list { padding-left: 1.25rem; }
+
+/* A labelled group of choices, such as the theme on Settings. */
+fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem 1rem; margin: 0; }
+legend { color: var(--muted); padding: 0 0.25rem; }
+.checkbox { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+.checkbox input { margin: 0; padding: 0; accent-color: var(--accent); }
+
+input, textarea, button {
+  font: inherit; color: inherit; padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg);
+}
+
+/*
+ * Buttons are secondary by default. Give the one main action on a screen class="primary";
+ * class="danger" is for destructive actions. Hover is a tint, not a heavy fill.
+ */
+button {
+  cursor: pointer; align-self: flex-start;
+  background: var(--surface); color: var(--text); border-color: var(--border);
+  transition: background-color var(--yk-duration-fast) var(--yk-ease-out),
+    border-color var(--yk-duration-fast) var(--yk-ease-out);
+}
+button:hover { background: color-mix(in srgb, var(--text) 6%, var(--surface)); }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+button.danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+button.danger:hover { background: color-mix(in srgb, var(--danger) 8%, transparent); }
+button:disabled { cursor: not-allowed; opacity: 0.55; }
+button.quiet { background: transparent; color: var(--text); border-color: var(--border); }
+select { font: inherit; color: inherit; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); align-self: flex-start; }
+[hidden] { display: none !important; }
+code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em; }
+.notice { padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.secret { user-select: all; word-break: break-all; }
+.list.users, .list.tokens { list-style: none; padding-left: 0; }
+
+/* Command palette (shell/palette.ts) and shortcut help (shell/help.ts): modal cards near the top. */
+dialog.palette, dialog.help {
+  margin: 12vh auto auto; width: min(34rem, calc(100% - 2rem)); padding: 0; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: var(--yk-shadow-lg);
+}
+dialog.palette::backdrop, dialog.help::backdrop { background: color-mix(in srgb, #000 35%, transparent); }
+dialog.palette input { width: 100%; border: none; border-bottom: 1px solid var(--border); border-radius: 0; padding: 0.9rem 1rem; background: transparent; }
+dialog.palette input:focus-visible { outline: none; }
+dialog.palette ul { list-style: none; margin: 0; padding: 0.4rem; max-height: 50vh; overflow-y: auto; }
+dialog.palette li { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border-radius: var(--yk-radius-sm); cursor: pointer; }
+dialog.palette li .label { flex: 1; }
+dialog.palette li .group { font-size: 0.85rem; }
+dialog.palette li[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+dialog.palette li.empty { cursor: default; }
+dialog.help { padding: 1.25rem; }
+dialog.help h2 { margin: 0 0 1rem; font-size: 1.15rem; }
+dialog.help .shortcuts { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1rem; margin: 0 0 1rem; }
+dialog.help dd { margin: 0; }
+dialog.help .actions { justify-content: flex-end; }
+/* Confirm dialog (shell/dialog.ts): a modal card over a dimmed page. */
+dialog.confirm {
+  max-width: 28rem; width: calc(100% - 2rem); padding: 1.25rem; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: var(--yk-shadow-lg, none);
+}
+dialog.confirm::backdrop { background: color-mix(in srgb, #000 45%, transparent); }
+dialog.confirm h2 { margin: 0 0 0.5rem; font-size: 1.15rem; }
+dialog.confirm p { margin: 0 0 1rem; color: var(--muted); overflow-wrap: anywhere; }
+dialog.confirm .actions { justify-content: flex-end; gap: 0.5rem; }
+
+/* Toasts (shell/toast.ts): bottom right, newest last; full width on a phone. */
+.toasts { position: fixed; right: 1rem; bottom: 1rem; z-index: 10; display: flex; flex-direction: column; gap: 0.5rem; max-width: min(24rem, calc(100% - 2rem)); }
+.toasts .stack { gap: 0.5rem; }
+.toast {
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.6rem 0.6rem 0.9rem;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-left: 4px solid var(--accent); border-radius: var(--radius); box-shadow: var(--yk-shadow-md, none);
+}
+.toast.success { border-left-color: var(--ok); }
+.toast.error { border-left-color: var(--danger); }
+.toast .message { flex: 1; overflow-wrap: anywhere; }
+.toast button { padding: 0.25rem 0.6rem; }
+.toast button.dismiss { border: none; background: transparent; font-size: 1.2rem; line-height: 1; color: var(--muted); }

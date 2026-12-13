@@ -1,0 +1,114 @@
+# ScriptRunner Compose stack. ./install.sh, ./update.sh and ./compose.sh in the repository root wrap these (.ps1 on
+# Windows). By hand:
+#
+#   docker compose -f infra/compose.yaml build
+#   docker compose -f infra/compose.yaml run --rm api python -m script_runner.core.cli users create-admin <you>   # once
+#   docker compose -f infra/compose.yaml up -d              # API + built web UI on http://127.0.0.1:8099
+#   docker compose -f infra/compose.yaml --profile dev up   # adds Vite hot reload on http://127.0.0.1:5180
+#
+# Postgres instead of SQLite (infra/README.md, "Postgres"): set SCRIPT_RUNNER_DB_PASSWORD and SCRIPT_RUNNER_DATABASE_URL, then
+#   docker compose -f infra/compose.yaml --profile postgres up --build
+#
+# Scripts live on the host in SCRIPT_RUNNER_SCRIPTS_DIR (default: content/scripts in this repository), mounted into
+# both the api (Run now) and the worker (schedules). An old install's scripts/ folder can be pointed at directly.
+#
+# The API listens on 0.0.0.0 inside the container, so it won't start until an admin exists (the run above).
+# Ports bind to 127.0.0.1 only. Change the host side of "ports" to expose them on your network.
+name: script_runner
+
+# Settings the api and the worker share. Secrets (SCRIPT_RUNNER_DB_PASSWORD, the SMTP password, the ntfy token) come from
+# your shell or infra/.env (gitignored), never from this file.
+x-app-environment: &app-environment
+  SCRIPT_RUNNER_ENV: ${SCRIPT_RUNNER_ENV:-prod}
+  # Empty means SQLite in the script-runner-var volume. With --profile postgres:
+  # postgresql+psycopg://script_runner:<SCRIPT_RUNNER_DB_PASSWORD>@db:5432/script_runner
+  SCRIPT_RUNNER_DATABASE_URL: ${SCRIPT_RUNNER_DATABASE_URL:-}
+  # Email and push notifications (packages/script_runner/src/script_runner/features/notifications/README.md). Empty means off.
+  SCRIPT_RUNNER_NOTIFICATIONS__PUBLIC_URL: ${SCRIPT_RUNNER_NOTIFICATIONS__PUBLIC_URL:-}
+  SCRIPT_RUNNER_NOTIFICATIONS__EMAIL__HOST: ${SCRIPT_RUNNER_NOTIFICATIONS__EMAIL__HOST:-}
+  SCRIPT_RUNNER_NOTIFICATIONS__EMAIL__PORT: ${SCRIPT_RUNNER_NOTIFICATIONS__EMAIL__PORT:-587}
+  SCRIPT_RUNNER_NOTIFICATIONS__EMAIL__USERNAME: ${SCRIPT_RUNNER_NOTIFICATIONS__EMAIL__USERNAME:-}
+  SCRIPT_RUNNER_NOTIFICATIONS__EMAIL__PASSWORD: ${SCRIPT_RUNNER_NOTIFICATIONS__EMAIL__PASSWORD:-}
+  SCRIPT_RUNNER_NOTIFICATIONS__EMAIL__FROM_ADDRESS: ${SCRIPT_RUNNER_NOTIFICATIONS__EMAIL__FROM_ADDRESS:-}
+  SCRIPT_RUNNER_NOTIFICATIONS__PUSH__SERVER: ${SCRIPT_RUNNER_NOTIFICATIONS__PUSH__SERVER:-}
+  SCRIPT_RUNNER_NOTIFICATIONS__PUSH__TOKEN: ${SCRIPT_RUNNER_NOTIFICATIONS__PUSH__TOKEN:-}
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: api
+    image: script-runner-api
+    environment: *app-environment
+    ports:
+      - "127.0.0.1:${SCRIPT_RUNNER_API_PORT:-8099}:8099"
+    volumes:
+      - script-runner-var:/app/var
+      - ${SCRIPT_RUNNER_SCRIPTS_DIR:-../content/scripts}:/app/content/scripts
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false        # only there with --profile postgres
+    restart: unless-stopped
+
+  # Background jobs (apps/worker): scheduled scripts (checked every minute), notification delivery, the daily
+  # backup. Same image, settings and volumes as the api, no ports. It starts once the api is healthy, since the api
+  # migrates the database.
+  worker:
+    image: script-runner-api
+    command: ["python", "apps/worker/main.py"]
+    environment: *app-environment
+    volumes:
+      - script-runner-var:/app/var
+      - ${SCRIPT_RUNNER_SCRIPTS_DIR:-../content/scripts}:/app/content/scripts
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      disable: true            # the image's check probes the api's port, which the worker doesn't serve
+    restart: unless-stopped
+
+  # Postgres, only with --profile postgres. The password comes from the environment or infra/.env, never a file
+  # in the repository; the server refuses to start without one.
+  db:
+    profiles: ["postgres"]
+    image: postgres:17
+    environment:
+      POSTGRES_DB: script_runner
+      POSTGRES_USER: script_runner
+      POSTGRES_PASSWORD: ${SCRIPT_RUNNER_DB_PASSWORD:-}
+    # No published port: the API reaches it as db:5432 inside Compose, so nothing collides with another stack's
+    # Postgres on this machine. For a shell: docker compose -f infra/compose.yaml exec db psql -U script_runner
+    volumes:
+      - script-runner-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U script_runner -d script_runner"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Vite dev server with hot reload: edit apps/web/src on the host and the browser updates.
+  # It proxies /api, /health and /livez to the api service.
+  web:
+    profiles: ["dev"]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: web-dev
+    image: script-runner-web-dev
+    environment:
+      SCRIPT_RUNNER_API_URL: http://api:8099
+    ports:
+      - "127.0.0.1:${SCRIPT_RUNNER_WEB_PORT:-5180}:5180"
+    volumes:
+      - ../apps/web:/web
+      - /web/node_modules        # keep the container's Linux node_modules, not the host's
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  script-runner-var:
+  script-runner-db:

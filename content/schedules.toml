@@ -1,0 +1,18 @@
+# Worker schedules (apps/worker/main.py). Each entry runs a job kind every N minutes.
+# Job kinds come from each feature's jobs.py; `uv run script_runner validate` checks this file parses.
+
+# Scripts' own cron schedules are checked every minute; each script's schedule lives on the script.
+[[schedules]]
+name = "run-due-scripts"
+job = "scripts.run_due"
+every_minutes = 1
+
+[[schedules]]
+name = "daily-backup"
+job = "backups.snapshot"
+every_minutes = 1440
+
+[[schedules]]
+name = "deliver-notifications"
+job = "notifications.deliver"
+every_minutes = 1
