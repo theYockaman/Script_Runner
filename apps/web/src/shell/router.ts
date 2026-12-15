@@ -1,8 +1,8 @@
 /**
  * Hash routes (`#/scripts/3`), so the built app works from any static host and from
  * `script-runner-api` without server-side routing. To add a page: add its pattern here and who may
- * see it in `ACCESS`, its view in `src/views/`, and map the two in `main.ts` (TypeScript
- * fails the build if a route has no view or no access).
+ * see it in `ACCESS`, its page in `src/views/`, and map the two in `App.tsx` (TypeScript
+ * fails the build if a route has no page or no access).
  */
 
 export const ROUTES = {
@@ -42,15 +42,18 @@ export interface Route {
   params: Record<string, string>;
 }
 
-/** The header's links, in order. A link shows only to those its route's `ACCESS` allows. */
-export const NAV: readonly { route: RouteName; label: string }[] = [
-  { route: "home", label: "Home" },
-  { route: "scripts", label: "Scripts" },
-  { route: "notifications", label: "Notifications" },
-  { route: "users", label: "Users" },
-  { route: "audit", label: "Audit" },
-  { route: "account", label: "Account" },
-  { route: "settings", label: "Settings" },
+/**
+ * The pages people can go to, in order: `main` and `admin` ones are in the sidebar, `menu` ones in the account menu
+ * at the top right. The palette lists them all. One a user may not open is dimmed in the sidebar, not hidden.
+ */
+export const NAV: readonly { route: RouteName; label: string; place: "main" | "admin" | "menu" }[] = [
+  { route: "home", label: "Home", place: "main" },
+  { route: "scripts", label: "Scripts", place: "main" },
+  { route: "notifications", label: "Notifications", place: "main" },
+  { route: "users", label: "Users", place: "admin" },
+  { route: "audit", label: "Audit", place: "admin" },
+  { route: "account", label: "Account", place: "menu" },
+  { route: "settings", label: "Settings", place: "menu" },
 ];
 
 /** Whether someone with `role` (null: signed out) may see a page with this access. */

@@ -13,7 +13,7 @@ async function seed(page: import("@playwright/test").Page, prefix: string, count
   }
 }
 
-const titles = (page: import("@playwright/test").Page) => page.getByRole("table", { name: "Scripts" }).locator("tbody tr td:first-child");
+const titles = (page: import("@playwright/test").Page) => page.getByRole("table", { name: "Scripts" }).locator("tbody tr td:first-child a"); // the name, not the command under it
 
 test("filter, sort and page by keyboard only", async ({ page }) => {
   const prefix = unique("kbd").replace(/\s+/g, "-");
@@ -27,7 +27,8 @@ test("filter, sort and page by keyboard only", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText("1–25 of 30");
   await expect(titles(page).first()).toHaveText(`${prefix} 01`); // by name
 
-  await page.keyboard.press("Tab"); // from the filter to the first header button
+  await page.keyboard.press("Tab"); // from the filter to its Clear button...
+  await page.keyboard.press("Tab"); // ...then the first header button
   await expect(page.getByRole("button", { name: "Name" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("columnheader", { name: "Name" })).toHaveAttribute("aria-sort", "descending");
@@ -56,10 +57,10 @@ test("filter, sort and page by mouse; no matches says so", async ({ page }) => {
   await expect(titles(page)).toHaveText([3, 2, 1].map((n) => `${prefix} 0${n}`));
   await page.getByRole("button", { name: "Name" }).click();
   await expect(titles(page)).toHaveText([1, 2, 3].map((n) => `${prefix} 0${n}`));
-  await titles(page).first().getByRole("link").click();
+  await titles(page).first().click();
   await expect(page.getByRole("heading", { name: `${prefix} 01` })).toBeVisible();
 
   await page.goto("/#/scripts");
   await page.getByRole("searchbox", { name: "Filter scripts" }).fill(`${prefix}-nothing`);
-  await expect(titles(page)).toHaveText([`Nothing matches “${prefix}-nothing”.`]);
+  await expect(page.getByRole("table", { name: "Scripts" }).locator("tbody tr")).toHaveText([`Nothing matches “${prefix}-nothing”.`]);
 });

@@ -73,6 +73,16 @@ export class ScriptsClient {
     return this.api.request<Page<Script>>(`/api/scripts?${pageParams(query)}`);
   }
 
+  /** Every script, by name, read page by page: for counts and lists across all of them. */
+  async all(): Promise<Script[]> {
+    const found: Script[] = [];
+    for (;;) {
+      const page = await this.page({ limit: 100, offset: found.length, sort: "name", q: "" });
+      found.push(...page.items);
+      if (!page.items.length || found.length >= page.total) return found;
+    }
+  }
+
   get(id: number | string): Promise<Script> {
     return this.api.request<Script>(one(id));
   }
@@ -116,6 +126,12 @@ export function languageLabel(languages: Language[], id: string | null): string 
   if (!id) return "From extension";
   return languages.find((l) => l.id === id)?.label ?? id;
 }
+
+/** Whether a run is still going. */
+export const running = (run: { finished_at: string | null } | null): boolean => run !== null && run.finished_at === null;
+
+/** Whether a run ended badly. */
+export const failed = (run: { finished_at: string | null; exit_code: number | null } | null): boolean => run !== null && run.finished_at !== null && run.exit_code !== 0;
 
 /** How a run ended, in words: "Running", "OK", "Exit 3". */
 export function outcome(run: { finished_at: string | null; exit_code: number | null }): string {

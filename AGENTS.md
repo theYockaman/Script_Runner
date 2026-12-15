@@ -20,8 +20,8 @@ Bots write their results to the run folder the runner gives them (`var/bots/<nam
   (`uv run python scripts/bots.py run python-contracts`).
 - Runtime output goes to `var/`, never into `content/` or the source tree.
 - The web UI follows ui-kit's [design principles](https://github.com/theYockaman/ui-kit/blob/main/docs/design-principles.md)
-  and uses the vendored `@theyockaman/ui` tokens ([apps/web](apps/web/README.md#look-and-feel)): no raw colours, one
-  `primary` button per screen. It stays framework-free; an app that switches to React uses `@theyockaman/ui` itself.
+  and is React on the vendored `@theyockaman/ui` components ([apps/web](apps/web/README.md#look-and-feel)): no raw
+  colours, one `primary` button per screen.
 - Settings come from `configs/` TOML files and `SCRIPT_RUNNER_*` variables. Secrets only in
   `configs/local/script_runner.toml` (gitignored) or the process environment.
 

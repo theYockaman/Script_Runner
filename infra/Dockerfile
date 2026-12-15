@@ -11,6 +11,8 @@
 FROM node:24-slim AS web-deps
 WORKDIR /web
 COPY apps/web/package.json apps/web/package-lock.json ./
+# ui-kit is vendored as a packed .tgz (apps/web/vendor/README.md); npm ci installs it from there.
+COPY apps/web/vendor ./vendor
 RUN --mount=type=cache,target=/root/.npm npm ci
 
 # Hot-reload dev server. Compose bind-mounts apps/web over /web; SCRIPT_RUNNER_API_URL points the proxy at the API.

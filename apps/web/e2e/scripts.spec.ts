@@ -7,7 +7,8 @@ import { expect, test, unique } from "./fixtures.js";
 async function fillNewScript(page: Page, name: string, command: string): Promise<void> {
   await page.goto("/#/scripts");
   await page.getByText("New script", { exact: true }).click();
-  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+  await page.getByText("Run a command", { exact: true }).click();
   await page.getByLabel("Command or file path").fill(command);
 }
 
@@ -21,13 +22,10 @@ test("add a script, run it, see its output, see it survive a reload, and delete 
 
   await page.getByRole("button", { name: "Run now" }).click();
   const latest = page.getByRole("table", { name: "Runs" }).locator("tbody tr").first();
-  await expect(async () => {
-    await page.getByRole("button", { name: "Refresh runs" }).click();
-    await expect(latest).toContainText("OK", { timeout: 500 });
-  }).toPass();
-  await latest.locator("summary", { hasText: "Output" }).click();
-  await expect(latest.locator("pre").first()).toHaveText("e2e-output\n");
-  await expect(latest.locator("pre").nth(1)).toHaveText("e2e-error\n");
+  await expect(latest).toContainText("OK"); // by itself: the page follows the run and opens its output
+  const output = page.getByRole("table", { name: "Runs" }).locator("pre");
+  await expect(output.first()).toHaveText("e2e-output\n");
+  await expect(output.nth(1)).toHaveText("e2e-error\n");
 
   await page.reload(); // saved by the API, not just drawn by the page
   await expect(page.getByRole("table", { name: "Runs" }).locator("tbody tr")).toHaveCount(1);
@@ -44,9 +42,8 @@ test("inline Python runs with the script's variables", async ({ page }) => {
   const name = unique("E2E inline");
   await page.goto("/#/scripts");
   await page.getByText("New script", { exact: true }).click();
-  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
   await page.getByLabel("Language").selectOption("python");
-  await page.getByLabel("Inline code").check();
   await page.getByLabel("Code", { exact: true }).fill("import os\nprint('hello', os.environ['WHO'])");
   await page.getByLabel("Environment variables (optional)").fill("WHO=playwright");
   await page.getByRole("button", { name: "Add script" }).click();
@@ -54,27 +51,65 @@ test("inline Python runs with the script's variables", async ({ page }) => {
 
   await page.getByRole("button", { name: "Run now" }).click();
   const latest = page.getByRole("table", { name: "Runs" }).locator("tbody tr").first();
-  await expect(async () => {
-    await page.getByRole("button", { name: "Refresh runs" }).click();
-    await expect(latest).toContainText("OK", { timeout: 500 });
-  }).toPass();
-  await expect(latest.locator("pre").first()).toHaveText("hello playwright\n");
+  await expect(latest).toContainText("OK"); // by itself: the page follows the run and opens its output
+  await expect(page.getByRole("table", { name: "Runs" }).locator("pre").first()).toHaveText("hello playwright\n");
+});
+
+test("upload a script file, run it, and see its output", async ({ page }) => {
+  const name = unique("E2E upload");
+  await page.goto("/#/scripts");
+  await page.getByText("New script", { exact: true }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: /^Drop a script file here/ }).click();
+  await (await chooser).setFiles({ name: "hello-file.py", mimeType: "text/x-python", buffer: Buffer.from("import sys\r\nprint('from a file')\r\n") });
+  await expect(page.getByText(/^Loaded hello-file\.py/)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Hello file");
+  await expect(page.getByLabel("Language")).toHaveValue("python");
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+  await page.getByRole("button", { name: "Add script" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+
+  await page.getByRole("button", { name: "Run now" }).click();
+  const runs = page.getByRole("table", { name: "Runs" });
+  await expect(runs.locator("tbody tr").first()).toContainText("OK");
+  await expect(runs.locator("pre").first()).toHaveText("from a file\n");
 });
 
 test("a blank name or a bad schedule shows the API's error and adds nothing", async ({ page }) => {
   await fillNewScript(page, "   ", "echo"); // passes the browser's `required`, fails the API
   await page.getByRole("button", { name: "Add script" }).click();
   await expect(page.getByRole("alert")).toHaveText("name must not be empty");
-  await page.getByLabel("Name", { exact: true }).fill(unique("E2E bad schedule"));
-  await page.getByLabel("Schedule (cron, optional)").fill("every day");
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill(unique("E2E bad schedule"));
+  await page.getByLabel("Schedule", { exact: true }).selectOption("custom");
+  await page.getByLabel("Cron").fill("every day");
   await page.getByRole("button", { name: "Add script" }).click();
   await expect(page.getByRole("alert")).toContainText("Schedule:");
   await expect(page).toHaveURL(/#\/scripts$/);
 });
 
+test("on a phone: pick a schedule, run from the list, and nothing scrolls sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const name = unique("E2E phone");
+  await fillNewScript(page, name, "echo " + "x".repeat(150));
+  const dialog = page.getByRole("dialog", { name: "New script" });
+  await dialog.getByLabel("Schedule", { exact: true }).selectOption("weekdays");
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await dialog.getByRole("button", { name: "Add script" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+
+  await page.getByRole("link", { name: "All scripts" }).click();
+  await page.getByRole("searchbox", { name: "Filter scripts" }).fill(name);
+  const row = page.getByRole("table", { name: "Scripts" }).locator("tbody tr").filter({ hasText: name });
+  await expect(row).toContainText(/Weekdays at 9:00\sAM/);
+  await expect(row).toContainText("Never");
+  await row.getByRole("button", { name: `Run ${name}` }).click();
+  await expect(row).toContainText("OK");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test("a script that does not exist shows an error", async ({ page }) => {
   await page.goto("/#/scripts/999999");
-  await expect(page.getByRole("alert")).toHaveText("Script not found");
+  await expect(page.getByRole("alert")).toContainText("Script not found");
 });
 
 test.describe("as staff", () => {

@@ -17,6 +17,7 @@ test.describe("as staff", () => {
     await request.patch(`/api/scripts/${id}`, { headers: BROWSER, data: { command: "echo second" } });
 
     await page.goto(`/#/scripts/${id}`);
+    await page.getByRole("tab", { name: "History" }).click();
     const history = page.getByRole("table", { name: "History" });
     await expect(history.locator("tbody tr")).toHaveCount(2);
     await expect(history.locator("tbody tr").first()).toContainText("changed");
@@ -34,12 +35,13 @@ test("add, edit and delete each leave one entry in the Audit page", async ({ pag
   const name = unique("Logged");
   await page.goto("/#/scripts");
   await page.getByText("New script", { exact: true }).click();
-  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+  await page.getByText("Run a command", { exact: true }).click();
   await page.getByLabel("Command or file path").fill("echo logged");
   await page.getByRole("button", { name: "Add script" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
   await page.getByText("Edit", { exact: true }).click();
-  await page.getByLabel("Name", { exact: true }).fill(`${name} v2`);
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill(`${name} v2`);
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("heading", { name: `${name} v2` })).toBeVisible();
   const id = page.url().split("/").at(-1)!;

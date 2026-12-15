@@ -16,6 +16,14 @@ Kept:
 
 Changed (check these when moving over):
 
+- **Web UI:** rebuilt with React and `@theyockaman/ui` 0.7.0: a sidebar, an account menu (Account, Settings, Sign
+  out), a new sign-in page, and tables that become cards on a phone. Revoking an API token now asks first.
+  - Home shows how many scripts there are, which failed or are running, and what runs next.
+  - Scripts can be run from the list. Lists and runs update by themselves, and a run you start opens its own output.
+  - New script and Edit are dialogs, with the schedule picked as "Weekdays" and a time (or typed as cron) and shown
+    in words. A script's runs, code and history are tabs.
+  - New script starts with a code box: type in it, or upload or drop a file (up to 500 KB) to load it there, with its
+    language and name filled in. Running a command or a file already on the server is the other choice.
 - **Sign-in:** accounts with roles instead of `SCRIPT_RUNNER_USERS` in `.env`. Make the first admin with
   `script_runner users create-admin`. `SECRET_KEY`, `SESSION_MAX_AGE_HOURS` and `COOKIE_SECURE` are gone.
   Passwords need 8 characters or more.
