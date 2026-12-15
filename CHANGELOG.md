@@ -43,7 +43,8 @@ Changed (check these when moving over):
   still running is skipped.
 - **Docker:** one image (API + built UI) and a worker, published on `127.0.0.1:8099` only, instead of a backend on
   `0.0.0.0:8005` and an nginx frontend on `0.0.0.0:3015`. The scripts folder is `SCRIPT_RUNNER_SCRIPTS_DIR`
-  (mounted at `/app/content/scripts`), the database is in the `script-runner-var` volume.
+  (mounted at `/app/content/scripts`), the database is in the `script-runner-var` volume. The image also has git and
+  Claude Code, for scripts that work on repositories.
 - **Files:** inline code is written to `var/inline/`, not the scripts folder; auto-installed Python modules go to
   `var/python-packages`, not the interpreter's site-packages. Python scripts run with `[scripts] python` (the
   image's own `python3` in Docker).
