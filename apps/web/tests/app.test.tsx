@@ -293,6 +293,53 @@ describe("scripts", () => {
     expect([...change.closest("tr")!.querySelectorAll("td")].slice(1).map((td) => td.textContent)).toEqual(["ada via web", "changed", "name: Backup → Nightly backup"]);
   });
 
+  const withVariables = (s: FakeServer) => s.scripts.push({ id: 1, name: "Merge", command: "", code: "x", language: "python", schedule: null, enabled: true, env: "# mine\nGITHUB_TOKEN=\nREPOS=*",
+    created_at: "2026-12-09T12:00:00Z", updated_at: "2026-12-09T12:00:00Z", next_run: null, last_run: null });
+
+  it("changes a script's variables on their own tab, and won't run with unsaved ones", async () => {
+    open("#/scripts/1", {}, withVariables);
+    await heading("Merge");
+    expect(screen.getByText("1 set, 1 empty")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Variables" }));
+    expect((await field("Value of GITHUB_TOKEN")).type).toBe("password");
+    expect((await field("Value of REPOS")).type).toBe("text");
+    const saveButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Save variables" });
+    expect(saveButton().disabled).toBe(true);
+    await type("Value of GITHUB_TOKEN", "abc");
+    await press("Add variable");
+    await type("Name of new variable", "REPOS");
+    await press("Save variables");
+    expect((await screen.findByRole("alert")).textContent).toBe("REPOS is there twice.");
+    fireEvent.change(screen.getAllByLabelText("Name of REPOS")[1]!, { target: { value: "MERGE" } });
+    await type("Value of MERGE", "yes");
+
+    fireEvent.click(screen.getByRole("tab", { name: "History" })); // another tab keeps the edits
+    await press("Run now");
+    expect((await field("Value of GITHUB_TOKEN")).value).toBe("abc"); // brought back here instead of running
+    expect(server.runs).toHaveLength(0);
+    await press("Save variables");
+    expect(await screen.findByText("3 set")).toBeTruthy();
+    expect(server.scripts[0]!.env).toBe("# mine\nGITHUB_TOKEN=abc\nREPOS=*\nMERGE=yes");
+    await waitFor(() => expect(saveButton().disabled).toBe(true));
+
+    await press("Remove MERGE");
+    await press("Discard changes");
+    expect((await field("Value of MERGE")).value).toBe("yes");
+    await press("Edit"); // leaves the variables alone
+    fireEvent.change(within(await screen.findByRole("dialog")).getByLabelText(/^Name/), { target: { value: "Merge PRs" } });
+    await press("Save");
+    await heading("Merge PRs");
+    expect(server.scripts[0]!.env).toContain("GITHUB_TOKEN=abc");
+  });
+
+  it("shows staff the variables' names only", async () => {
+    open("#/scripts/1", { signedIn: "sam" }, withVariables);
+    await heading("Merge");
+    fireEvent.click(screen.getByRole("tab", { name: "Variables" }));
+    expect((await screen.findByText("GITHUB_TOKEN")).closest("li")?.textContent).toBe("GITHUB_TOKEN (empty)");
+    for (const name of ["Add variable", "Save variables"]) expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
   it("shows staff scripts and their runs, but no way to add, edit, run or delete them", async () => {
     open("#/scripts", { signedIn: "sam" }, (s) => s.scripts.push({ id: 1, name: "Backup", command: "backup.sh", code: null, language: null, schedule: null, enabled: true, env: "",
       created_at: "2026-12-09T12:00:00Z", updated_at: "2026-12-09T12:00:00Z", next_run: null, last_run: null }));

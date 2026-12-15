@@ -23,6 +23,14 @@ body { margin: 0; font-family: var(--yk-font); background: var(--yk-color-bg); c
 .app-loaded { display: flex; align-items: center; justify-content: space-between; gap: var(--yk-space-2); font-size: var(--yk-text-sm); color: var(--yk-color-muted); }
 .app-loaded > span { overflow-wrap: anywhere; }
 .app-loaded > button { flex: none; }
+/* A variable: its name, its value and a remove button; on a phone the value goes under the name. */
+.app-variable { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: var(--yk-space-2); align-items: center; }
+.app-fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.app-fieldset > legend { padding: 0; margin-bottom: var(--yk-space-2); font-size: var(--yk-text-sm); font-weight: 500; }
+@media (max-width: 620px) {
+  .app-variable { grid-template-columns: minmax(0, 1fr) auto; }
+  .app-variable > :nth-child(2) { grid-row: 2; }
+}
 /* Home: numbers, short lists of scripts, and the API's health in a line. */
 .app-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--yk-space-3); }
 .app-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: var(--yk-space-4); align-items: start; }

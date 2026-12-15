@@ -48,7 +48,9 @@ test("inline Python runs with the script's variables", async ({ page }) => {
   await page.getByLabel("Language").selectOption("python");
   await page.getByText("Type code", { exact: true }).click();
   await page.getByLabel("Code", { exact: true }).fill("import os\nprint('hello', os.environ['WHO'])");
-  await page.getByLabel("Environment variables (optional)").fill("WHO=playwright");
+  await page.getByRole("button", { name: "Add variable" }).click();
+  await page.getByLabel("Name of new variable").fill("WHO");
+  await page.getByLabel("Value of WHO").fill("playwright");
   await page.getByRole("button", { name: "Add script" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
 
@@ -56,6 +58,14 @@ test("inline Python runs with the script's variables", async ({ page }) => {
   const latest = page.getByRole("table", { name: "Runs" }).locator("tbody tr").first();
   await expect(latest).toContainText("OK"); // by itself: the page follows the run and opens its output
   await expect(page.getByRole("table", { name: "Runs" }).locator("pre").first()).toHaveText("hello playwright\n");
+
+  await page.getByRole("tab", { name: "Variables" }).click(); // the same name with another value
+  await page.getByLabel("Value of WHO").fill("again");
+  await page.getByRole("button", { name: "Save variables" }).click();
+  await expect(page.getByRole("button", { name: "Save variables" })).toBeDisabled();
+  await page.reload();
+  await page.getByRole("button", { name: "Run now" }).click();
+  await expect(page.getByRole("table", { name: "Runs" }).locator("pre").first()).toHaveText("hello again\n");
 });
 
 test("upload a script file, run it, see its output, and download it again", async ({ page }) => {

@@ -1,12 +1,12 @@
 /**
- * One script (`#/scripts/:id`): what it runs and when, then a tab each for its runs with their output, its code, and
- * its history (who added and changed it, from the audit log). A run started here opens its own output, and the page
+ * One script (`#/scripts/:id`): what it runs and when, then a tab each for its runs with their output, its code, its
+ * variables and its history (who added and changed it, from the audit log). A run started here opens its own output, and the page
  * follows it until it ends. Admins also get Run now, Edit (a dialog) and Delete; Delete asks first, goes back to the
  * list at once, and is sent a few seconds later unless undone.
  */
 
 import { Badge, Button, Card, DescriptionList, Modal, Stack, type TabItem, Tabs } from "@theyockaman/ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type Run, type Script, type ScriptIn, ScriptsClient, languageLabel, running } from "../api/scripts-api.js";
 import { useCommand } from "../shell/commands.js";
 import { useConfirm } from "../shell/confirm.js";
@@ -21,6 +21,8 @@ import { HistoryTable } from "./History.js";
 import { ScriptForm } from "./ScriptForm.js";
 import { downloadText, fileNameOf } from "./script-file.js";
 import { Outcome, Source, refreshEvery, scheduleWords } from "./Scripts.js";
+import { VariablesTab, unsaved } from "./Variables.js";
+import { type Variable, variablesSummary } from "./env-text.js";
 
 /** How long a run took, such as "3 s" or "2 min 5 s"; "" while it runs. */
 export function duration(run: Run): string {
@@ -73,9 +75,16 @@ function Loaded(props: { scripts: ScriptsClient; script: Script; languages: Awai
   const [started, setStarted] = useState<number | null>(null); // the run started last, which opens by itself
   const [saves, setSaves] = useState(0); // counts up to load the history again
   const [tab, setTab] = useState("runs");
+  const [draft, setDraft] = useState<Variable[] | null>(null); // variables being changed
   usePolling(refresh, 20_000); // its next run
+  useEffect(() => setDraft((old) => (unsaved(script, old) ? old : null)), [script.env]); // saved: show what is stored
 
   async function runNow(): Promise<void> {
+    if (unsaved(script, draft)) {
+      setTab("variables");
+      toast("Save or discard the variables first");
+      return;
+    }
     try {
       const { run_id } = await scripts.run(script.id);
       setStarted(run_id);
@@ -104,6 +113,13 @@ function Loaded(props: { scripts: ScriptsClient; script: Script; languages: Awai
     setEditing(false);
     setSaves((n) => n + 1);
     reload();
+  }
+
+  async function saveVariables(env: string): Promise<void> {
+    await scripts.update(script.id, { env });
+    toast("Saved", { kind: "success" });
+    setSaves((n) => n + 1);
+    refresh();
   }
 
   const fileName = fileNameOf(script, languages);
@@ -147,9 +163,9 @@ function Loaded(props: { scripts: ScriptsClient; script: Script; languages: Awai
         </Stack>
       ),
     }] : []),
+    { id: "variables", label: "Variables", content: <VariablesTab script={script} admin={admin} draft={draft} onDraft={setDraft} onSave={saveVariables} /> },
     { id: "history", label: "History", content: <HistoryTable caption="History" load={(query) => scripts.history(script.id, query)} reloadKey={saves} /> },
   ];
-  const variables = script.env.trim() ? `${script.env.trim().split("\n").length} set` : "None";
   return (
     <Page
       title={script.name}
@@ -174,7 +190,7 @@ function Loaded(props: { scripts: ScriptsClient; script: Script; languages: Awai
             { label: "Language", value: languageLabel(languages, script.language) },
             { label: "Schedule", value: script.schedule ? scheduleWords(script.schedule) : "Only when run" },
             { label: "Next run", value: script.next_run ? <Ago at={script.next_run} /> : "—" },
-            { label: "Variables", value: variables },
+            { label: "Variables", value: variablesSummary(script.env) },
           ]}
         />
       </Card>

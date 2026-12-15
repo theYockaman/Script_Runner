@@ -119,6 +119,12 @@ def env_names(env: str | None) -> list[str]:
     return sorted(parse_env_text(env))
 
 
+def env_changed(before: str | None, after: str | None) -> list[str]:
+    """The names of the variables added, removed or given another value: what the audit log says about them."""
+    old, new = parse_env_text(before), parse_env_text(after)
+    return sorted(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
+
+
 def audit_view(row: ScriptRow) -> dict[str, object]:
     """What the audit log keeps about a script: its fields that are set, and only the names of its variables."""
     view: dict[str, object] = {name: getattr(row, name) for name in AUDITED if getattr(row, name) not in (None, "")}
@@ -171,7 +177,7 @@ class ScriptsService:
         row = self.session.get(ScriptRow, script_id)
         if row is None:
             return None
-        before = audit_view(row)
+        before, env = audit_view(row), row.env
         fields = change.model_dump(exclude_unset=True)
         name = fields.get("name", row.name)
         if name is None or not name.strip():
@@ -185,8 +191,11 @@ class ScriptsService:
         if "env" in fields:
             row.env = fields["env"] or ""
         changes = diff(before, audit_view(row))
+        if names := env_changed(env, row.env):
+            changes["env_changed"] = {"old": None, "new": names}
         if changes:
             record(self.session, self.actor, "script", row.id, "changed", row.name, changes)
+        if changes or row.env != env:
             self.session.commit()
         else:
             self.session.rollback()

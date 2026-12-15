@@ -278,6 +278,7 @@ export function fakeServer(options: FakeOptions = {}): FakeServer {
         for (const key of ["name", "command", "code", "language", "schedule", "enabled"] as const) {
           if (next[key] !== found[key]) changes[key] = { old: found[key], new: next[key] };
         }
+        if (next.env !== found.env) changes.env_changed = { old: null, new: ["…"] };
         if (Object.keys(changes).length) audited("changed", next, changes);
         server.scripts[index] = next;
         return json(200, next);

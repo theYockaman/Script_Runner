@@ -3,7 +3,7 @@
  * A script is its own code in a chosen language, loaded from a file or typed here. A file can be dropped anywhere on
  * the form: it goes into the code box to check and change, and fills in the language, and the name when there is none.
  * A script that runs a command on the server (added through the API, or imported) can still be edited as one; that
- * choice shows only for those.
+ * choice shows only for those. A new script's variables are set here too; later, on its page's Variables tab.
  */
 
 import { Alert, Button, Checkbox, FileUpload, Input, RadioGroup, Select, Stack, Textarea } from "@theyockaman/ui";
@@ -12,6 +12,8 @@ import type { Language, Script, ScriptIn } from "../api/scripts-api.js";
 import { message } from "../shell/useLoad.js";
 import { ScheduleField } from "./ScheduleField.js";
 import { readScriptFile } from "./script-file.js";
+import { VariableFields } from "./Variables.js";
+import { type Variable, variablesProblem, variablesText } from "./env-text.js";
 
 const HELP =
   "From extension picks the interpreter from the file name (.sh, .py, .js, .ts, .ps1, .rb, .pl, .php). " +
@@ -39,7 +41,7 @@ export function ScriptForm({ languages, initial, submitLabel, onSubmit, onCancel
     command: initial?.command ?? "",
     code: initial?.code ?? "",
     schedule: initial?.schedule ?? "",
-    env: initial?.env ?? "",
+    variables: [] as Variable[],
     enabled: initial?.enabled ?? true,
   });
   const set = (change: Partial<typeof form>): void => setForm((old) => ({ ...old, ...change }));
@@ -79,6 +81,8 @@ export function ScriptForm({ languages, initial, submitLabel, onSubmit, onCancel
     const inline = form.mode !== "command";
     if (inline && !form.code.trim()) return setError(form.mode === "upload" ? "Choose a file first, or type the code instead." : "Type the code to run.");
     if (inline && form.language === "auto") return setError("Choose the code's language.");
+    const problem = variablesProblem(form.variables);
+    if (problem) return setError(problem);
     setError(null);
     setSaving(true);
     try {
@@ -89,7 +93,7 @@ export function ScriptForm({ languages, initial, submitLabel, onSubmit, onCancel
         language: form.language === "auto" ? null : form.language,
         schedule: form.schedule.trim() || null,
         enabled: form.enabled,
-        env: form.env,
+        ...(initial ? {} : { env: variablesText(form.variables) }),
       });
     } catch (failure) {
       setError(message(failure));
@@ -144,7 +148,12 @@ export function ScriptForm({ languages, initial, submitLabel, onSubmit, onCancel
           ]}
         />
         <ScheduleField value={form.schedule} onChange={(schedule) => set({ schedule })} />
-        <Textarea name="env" label="Environment variables (optional)" rows={3} placeholder={"API_URL=https://…\nRETRIES=3"} style={MONO} spellCheck={false} autoCapitalize="none" value={form.env} onChange={(e) => set({ env: e.target.value })} />
+        {initial ? null : (
+          <fieldset className="app-fieldset">
+            <legend>Variables (optional)</legend>
+            <VariableFields value={form.variables} onChange={(variables) => set({ variables })} />
+          </fieldset>
+        )}
         {form.schedule.trim() ? <Checkbox name="enabled" label="Enabled (runs on its schedule)" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> : null}
         {error ? <Alert variant="danger">{error}</Alert> : null}
         <Stack direction="row" gap={2} justify="flex-end">
