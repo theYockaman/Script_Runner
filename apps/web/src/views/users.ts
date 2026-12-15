@@ -45,7 +45,7 @@ export const usersView: View = {
     };
 
     const username = h("input", { name: "username", required: true, "aria-label": "New username" });
-    const password = h("input", { name: "password", type: "password", autocomplete: "new-password", required: true, minlength: "12", "aria-label": "New user's password" });
+    const password = h("input", { name: "password", type: "password", autocomplete: "new-password", required: true, minlength: "8", "aria-label": "New user's password" });
     const role = h("select", { name: "role", "aria-label": "Role" }, h("option", { value: "staff" }, "staff"), h("option", { value: "admin" }, "admin"));
     const addForm = h(
       "form",
@@ -57,13 +57,13 @@ export const usersView: View = {
         },
       },
       h("label", { class: "stack" }, "Username", username),
-      h("label", { class: "stack" }, "Password (12 characters or more)", password),
+      h("label", { class: "stack" }, "Password (8 characters or more)", password),
       h("label", { class: "stack" }, "Role", role),
       h("button", { type: "submit" }, "Add user"),
     );
 
     const who = h("select", { name: "who", "aria-label": "Whose password" }, ...everyone.map((p) => h("option", { value: String(p.id) }, p.username)));
-    const newPassword = h("input", { name: "new-password", type: "password", autocomplete: "new-password", required: true, minlength: "12", "aria-label": "Their new password" });
+    const newPassword = h("input", { name: "new-password", type: "password", autocomplete: "new-password", required: true, minlength: "8", "aria-label": "Their new password" });
     const resetForm = h(
       "form",
       {

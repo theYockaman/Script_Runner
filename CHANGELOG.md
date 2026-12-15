@@ -18,6 +18,7 @@ Changed (check these when moving over):
 
 - **Sign-in:** accounts with roles instead of `SCRIPT_RUNNER_USERS` in `.env`. Make the first admin with
   `script_runner users create-admin`. `SECRET_KEY`, `SESSION_MAX_AGE_HOURS` and `COOKIE_SECURE` are gone.
+  Passwords need 8 characters or more.
 - **Roles:** staff can only look; adding, editing, deleting and running scripts is admins only.
 - **Schedules** run at most once a minute, from the worker: a six-field (seconds) schedule loses its seconds. Numeric
   weekdays follow standard cron (0 = Sunday), not APScheduler 3 (0 = Monday). Missed minutes run once; a script

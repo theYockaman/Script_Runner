@@ -59,7 +59,7 @@ export const accountView: View = {
     );
 
     const current = h("input", { name: "current", type: "password", autocomplete: "current-password", required: true, "aria-label": "Current password" });
-    const next = h("input", { name: "new", type: "password", autocomplete: "new-password", required: true, minlength: "12", "aria-label": "New password" });
+    const next = h("input", { name: "new", type: "password", autocomplete: "new-password", required: true, minlength: "8", "aria-label": "New password" });
     const again = h("input", { name: "again", type: "password", autocomplete: "new-password", required: true, "aria-label": "New password again" });
     const passwordStatus = h("p", { role: "status" });
     const passwordForm = h(
@@ -85,7 +85,7 @@ export const accountView: View = {
         },
       },
       h("label", { class: "stack" }, "Current password", current),
-      h("label", { class: "stack" }, "New password (12 characters or more)", next),
+      h("label", { class: "stack" }, "New password (8 characters or more)", next),
       h("label", { class: "stack" }, "New password again", again),
       h("button", { type: "submit" }, "Change password"),
       passwordStatus,
