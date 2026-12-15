@@ -81,8 +81,9 @@ Views (`views/`), one file per page:
 - [env-text.ts](views/env-text.ts) - Those rows to and from the stored `KEY=VALUE` lines, which names are secret (their
   values are hidden until asked for), and pasting several at once.
 - [ScheduleField.tsx](views/ScheduleField.tsx) - The schedule in that form: a choice and a time, or cron.
-- [History.tsx](views/History.tsx) - `HistoryTable`: audit entries (when, who and how, action, old → new values),
-  used by the script page and the Audit page.
+- [History.tsx](views/History.tsx) - `HistoryTable`: a line for each audit entry (when, who, what in a few words) with the
+  values before and after in its Details. Used by the script page and the Audit page.
+- [line-diff.ts](views/line-diff.ts) - The lines that differ between two versions of a script's code, for those Details.
 - [Audit.tsx](views/Audit.tsx) - `#/audit` (admins): the whole audit log, filtered and paged.
 - [Notifications.tsx](views/Notifications.tsx) - `#/notifications`: yours, unread ones marked, with how each email and
   push delivery went; Open marks one read and goes to its page; Mark all read.

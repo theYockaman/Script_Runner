@@ -289,8 +289,13 @@ describe("scripts", () => {
     expect(await heading("Nightly backup")).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(screen.getByRole("tab", { name: "History" }));
-    const change = await within(await table("History")).findByText("Backup → Nightly backup");
-    expect([...change.closest("tr")!.querySelectorAll("td")].slice(1).map((td) => td.textContent)).toEqual(["ada via web", "changed", "name: Backup → Nightly backup"]);
+    const history = within(await table("History"));
+    const change = await history.findByText("Renamed to Nightly backup");
+    expect([...change.closest("tr")!.querySelectorAll("td")].slice(1, 3).map((td) => td.textContent)).toEqual(["ada", "Renamed to Nightly backup"]);
+    expect(history.queryByText("Backup → Nightly backup")).toBeNull(); // in Details
+    await press("Details", within(change.closest("tr")!));
+    expect(history.getByText("Backup → Nightly backup")).toBeTruthy();
+    expect(history.getByText(/ada via web$/)).toBeTruthy();
   });
 
   const withVariables = (s: FakeServer) => s.scripts.push({ id: 1, name: "Merge", command: "", code: "x", language: "python", schedule: null, enabled: true, env: "# mine\nGITHUB_TOKEN=\nREPOS=*",
@@ -358,6 +363,20 @@ describe("scripts", () => {
     expect(runs.queryByRole("progressbar")).toBeNull();
   });
 
+  it("shows a code change as a count, and its lines in Details", async () => {
+    open("#/scripts/1", {}, (s) => {
+      withVariables(s);
+      s.audit.push({ id: 1, at: "2026-12-09T12:00:00Z", actor_id: 1, actor_name: "ada", via: "web", entity: "script", entity_id: "1", action: "changed", label: "Merge", changes: { code: { old: "one\ntwo\n", new: "one\n<b>2</b>\nthree\n" } } });
+    });
+    await heading("Merge");
+    fireEvent.click(screen.getByRole("tab", { name: "History" }));
+    const history = within(await table("History"));
+    expect(await history.findByText("Code +2 −1")).toBeTruthy();
+    expect(history.queryByText(/three/)).toBeNull();
+    await press("Details", history);
+    expect(history.getByLabelText("Code changes").textContent).toBe("  one\n− two\n+ <b>2</b>\n+ three\n");
+  });
+
   it("shows staff the variables' names only", async () => {
     open("#/scripts/1", { signedIn: "sam" }, withVariables);
     await heading("Merge");
@@ -385,7 +404,8 @@ describe("the audit log and users", () => {
     await heading("<b>Bread</b>");
     await go("#/audit");
     const log = await table("Audit log");
-    expect(await within(log).findByText("script #1 <b>Bread</b>")).toBeTruthy();
+    expect(await within(log).findByText("script #1")).toBeTruthy();
+    expect(within(log).getByText("<b>Bread</b>")).toBeTruthy();
     expect(log.querySelector("b")).toBeNull(); // shown as text, never as HTML
 
     cleanup();

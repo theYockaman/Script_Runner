@@ -20,9 +20,11 @@ test.describe("as staff", () => {
     await page.getByRole("tab", { name: "History" }).click();
     const history = page.getByRole("table", { name: "History" });
     await expect(history.locator("tbody tr")).toHaveCount(2);
-    await expect(history.locator("tbody tr").first()).toContainText("changed");
-    await expect(history.locator("tbody tr").first()).toContainText("command: echo first → echo second");
-    await expect(history.locator("tbody tr").first()).toContainText(`${ADMIN.username} via web`);
+    await expect(history.locator("tbody tr").first()).toContainText("Command: echo second");
+    await expect(history.locator("tbody tr").first()).toContainText(ADMIN.username);
+    await history.getByRole("button", { name: "Details" }).first().click();
+    await expect(history.getByText("echo first → echo second")).toBeVisible();
+    await expect(history.getByText(`${ADMIN.username} via web`)).toBeVisible();
     await expect(page.getByText("Edit", { exact: true })).toHaveCount(0);
 
     await page.goto("/#/audit");
@@ -57,7 +59,9 @@ test("add, edit and delete each leave one entry in the Audit page", async ({ pag
   await page.getByRole("searchbox", { name: "Filter audit log" }).fill(name);
   const rows = page.getByRole("table", { name: "Audit log" }).locator("tbody tr");
   await expect(rows).toHaveCount(3);
-  await expect(rows.locator("td:nth-child(4)")).toHaveText(["deleted", "changed", "added"]);
-  await expect(rows.nth(1)).toContainText(`name: ${name} → ${name} v2`);
-  await expect(rows.nth(0)).toContainText(`name: ${name} v2 → —`);
+  await expect(rows.locator("td:nth-child(4)")).toHaveText(["Deleted", `Renamed to ${name} v2`, "Added"]);
+  await rows.nth(1).getByRole("button", { name: "Details" }).click();
+  await expect(page.getByText(`${name} → ${name} v2`, { exact: true })).toBeVisible();
+  await rows.nth(0).getByRole("button", { name: "Details" }).click();
+  await expect(rows.nth(1).getByLabel("Code changes")).toContainText("− echo logged"); // what was deleted is still here
 });

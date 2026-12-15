@@ -85,6 +85,19 @@ body { margin: 0; font-family: var(--yk-font); background: var(--yk-color-bg); c
 .app-table-foot { display: flex; align-items: center; gap: var(--yk-space-2); padding: var(--yk-space-2) var(--yk-space-3); border-top: 1px solid var(--yk-color-border); font-size: var(--yk-text-sm); color: var(--yk-color-muted); font-variant-numeric: tabular-nums; }
 .app-changes { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
 
+/* History: a line for each change; its details are values before and after, and the code lines that changed. */
+.app-brief { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.app-history { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--yk-space-3); text-align: start; }
+.app-history dl { margin: 0; display: grid; gap: var(--yk-space-1); }
+.app-history dl > div { display: grid; grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr); gap: var(--yk-space-3); }
+.app-history dt { color: var(--yk-color-muted); }
+.app-history dd { margin: 0; overflow-wrap: anywhere; }
+.app-diff { margin: 0; padding: var(--yk-space-2) 0; max-height: 24rem; overflow: auto; border: 1px solid var(--yk-color-border); border-radius: var(--yk-radius-md); background: var(--yk-color-surface); font-family: var(--yk-font-mono); font-size: var(--yk-text-sm); line-height: 1.5; }
+.app-diff > span { display: block; width: max-content; min-width: 100%; padding: 0 var(--yk-space-3); white-space: pre; }
+.app-diff-added { background: color-mix(in srgb, var(--yk-color-success) 16%, transparent); }
+.app-diff-removed { background: color-mix(in srgb, var(--yk-color-danger) 16%, transparent); }
+.app-diff-gap { color: var(--yk-color-muted); font-style: italic; }
+
 /* Narrow: each row is a card, each cell "label   value". */
 @container (max-width: 620px) {
   .app-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
