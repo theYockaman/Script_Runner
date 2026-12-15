@@ -19,6 +19,7 @@ import { later } from "../shell/undo.js";
 import { message, useLoad, usePolling } from "../shell/useLoad.js";
 import { HistoryTable } from "./History.js";
 import { ScriptForm } from "./ScriptForm.js";
+import { downloadText, fileNameOf } from "./script-file.js";
 import { Outcome, Source, refreshEvery, scheduleWords } from "./Scripts.js";
 
 /** How long a run took, such as "3 s" or "2 min 5 s"; "" while it runs. */
@@ -105,6 +106,7 @@ function Loaded(props: { scripts: ScriptsClient; script: Script; languages: Awai
     reload();
   }
 
+  const fileName = fileNameOf(script, languages);
   const tabs: TabItem[] = [
     {
       id: "runs",
@@ -132,7 +134,19 @@ function Loaded(props: { scripts: ScriptsClient; script: Script; languages: Awai
         />
       ),
     },
-    ...(script.code ? [{ id: "code", label: "Code", content: <CodeArea code={script.code} language={script.language ?? "bash"} showLineNumbers /> }] : []),
+    ...(script.code ? [{
+      id: "code",
+      label: "Code",
+      content: (
+        <Stack gap={2}>
+          <div className="app-file-bar">
+            <span className="app-muted">{fileName}</span>
+            <Button size="sm" leftIcon="download" onClick={() => downloadText(fileName, script.code!)}>Download</Button>
+          </div>
+          <CodeArea code={script.code} language={script.language ?? "bash"} showLineNumbers />
+        </Stack>
+      ),
+    }] : []),
     { id: "history", label: "History", content: <HistoryTable caption="History" load={(query) => scripts.history(script.id, query)} reloadKey={saves} /> },
   ];
   const variables = script.env.trim() ? `${script.env.trim().split("\n").length} set` : "None";

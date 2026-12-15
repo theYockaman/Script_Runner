@@ -1,5 +1,6 @@
 /** The scripts feature end to end: the form, the API, a real run on the server, the database and back. */
 
+import { readFile } from "node:fs/promises";
 import { type Page } from "@playwright/test";
 import { expect, test, unique } from "./fixtures.js";
 
@@ -57,7 +58,7 @@ test("inline Python runs with the script's variables", async ({ page }) => {
   await expect(page.getByRole("table", { name: "Runs" }).locator("pre").first()).toHaveText("hello playwright\n");
 });
 
-test("upload a script file, run it, and see its output", async ({ page }) => {
+test("upload a script file, run it, see its output, and download it again", async ({ page }) => {
   const name = unique("E2E upload");
   await page.goto("/#/scripts");
   await page.getByText("New script", { exact: true }).click();
@@ -75,6 +76,13 @@ test("upload a script file, run it, and see its output", async ({ page }) => {
   const runs = page.getByRole("table", { name: "Runs" });
   await expect(runs.locator("tbody tr").first()).toContainText("OK");
   await expect(runs.locator("pre").first()).toHaveText("from a file\n");
+
+  await page.getByRole("tab", { name: "Code" }).click();
+  const started = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download" }).click();
+  const download = await started;
+  expect(download.suggestedFilename()).toBe(`${name.toLowerCase().replace(/ /g, "-")}.py`);
+  expect(await readFile(await download.path(), "utf8")).toBe("import sys\nprint('from a file')\n"); // exactly what runs
 });
 
 test("a blank name or a bad schedule shows the API's error and adds nothing", async ({ page }) => {
@@ -98,6 +106,8 @@ test("on a phone: pick a schedule, run from the list, and nothing scrolls sidewa
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await dialog.getByRole("button", { name: "Add script" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
+  const words = page.getByText(/^Weekdays at 9:00/); // in the details card: wraps instead of being cut off
+  expect(await words.evaluate((el) => el.getBoundingClientRect().right <= el.closest("dl")!.getBoundingClientRect().right)).toBe(true);
 
   await page.getByRole("link", { name: "All scripts" }).click();
   await page.getByRole("searchbox", { name: "Filter scripts" }).fill(name);

@@ -1,7 +1,7 @@
 /** Reading script files: the language from the name or the first line, odd encodings, and files that aren't scripts. */
 
 import { describe, expect, it } from "vitest";
-import { languageOf, readScriptFile } from "../src/views/script-file.js";
+import { fileNameOf, languageOf, readScriptFile } from "../src/views/script-file.js";
 
 const LANGUAGES = [
   { id: "bash", label: "Bash", extensions: [".sh", ".bash"], available: true },
@@ -26,6 +26,15 @@ describe("script files", () => {
     expect((await read(["x"], "sync__all-files.v2.sh")).name).toBe("Sync all files.v2");
     expect((await read(["x"], ".profile")).name).toBe(".profile");
   });
+
+  it.each([
+    ["Merge ready pull requests", "python", "merge-ready-pull-requests.py"],
+    ["Backup (daily) / DB #2", "bash", "backup-daily-db-2.sh"],
+    ["../../etc/passwd", "bash", "etc-passwd.sh"],
+    ["Café v1.2", "python", "café-v1.2.py"],
+    ["***", "bash", "script.sh"],
+    ["Odd", "cobol", "odd.txt"],
+  ])("%s in %s downloads as %s", (name, language, file) => expect(fileNameOf({ name, language }, LANGUAGES)).toBe(file));
 
   it("reads UTF-8 with a BOM and the UTF-16 that Windows PowerShell saves", async () => {
     expect((await read([new Uint8Array([0xef, 0xbb, 0xbf]), "é"], "a.sh")).code).toBe("é");

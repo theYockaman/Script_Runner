@@ -21,7 +21,7 @@ Changed (check these when moving over):
   - Home shows how many scripts there are, which failed or are running, and what runs next.
   - Scripts can be run from the list. Lists and runs update by themselves, and a run you start opens its own output.
   - New script and Edit are dialogs, with the schedule picked as "Weekdays" and a time (or typed as cron) and shown
-    in words. A script's runs, code and history are tabs.
+    in words. A script's runs, code and history are tabs, and its code can be downloaded as a file.
   - A new script's source is a file or typed code. An uploaded or dropped file (up to 500 KB) loads into a code box to
     check, with its language and name filled in. The form no longer adds scripts that run a command on the server; the
     API still does, and those already there can still be edited.

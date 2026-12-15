@@ -15,7 +15,11 @@ body { margin: 0; font-family: var(--yk-font); background: var(--yk-color-bg); c
 .app-two-lines { display: inline-grid; justify-items: start; gap: 2px; min-width: 0; max-width: 100%; }
 .app-two-lines > * { max-width: 100%; overflow-wrap: anywhere; }
 .app-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: var(--yk-space-3); align-items: start; }
-.app-schedule { white-space: nowrap; }
+.app-table .app-schedule { white-space: nowrap; }
+/* A file's name with its button: a script's code, and one just loaded into the form. */
+.app-file-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--yk-space-3); }
+.app-file-bar > span { min-width: 0; overflow-wrap: anywhere; font-family: var(--yk-font-mono); font-size: var(--yk-text-sm); }
+.app-file-bar > button { flex: none; }
 .app-loaded { display: flex; align-items: center; justify-content: space-between; gap: var(--yk-space-2); font-size: var(--yk-text-sm); color: var(--yk-color-muted); }
 .app-loaded > span { overflow-wrap: anywhere; }
 .app-loaded > button { flex: none; }

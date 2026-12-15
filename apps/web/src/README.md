@@ -66,13 +66,13 @@ Views (`views/`), one file per page:
 - [Scripts.tsx](views/Scripts.tsx) - `#/scripts`: every script in a `ServerTable` (what it runs, schedule
   and last run; sort by name, filter, page), minus any waiting to be deleted; for admins a Run button on each and a New
   script dialog (`n`). Also `Source`, `Outcome` and `scheduleWords`, which the other pages share.
-- [Script.tsx](views/Script.tsx) - `#/scripts/:id`: one script, with tabs for its runs and their output, its code, and
-  its history. Admins also get Run now (`r`), an Edit dialog and Delete; Delete asks first, then goes back to the list with an Undo toast.
+- [Script.tsx](views/Script.tsx) - `#/scripts/:id`: one script, with tabs for its runs and their output, its code (with
+  Download), and its history. Admins also get Run now (`r`), an Edit dialog and Delete; Delete asks first, then goes back to the list with an Undo toast.
 - [ScriptForm.tsx](views/ScriptForm.tsx) - The add and edit fields (name, code from a file or typed, language,
   schedule, variables, enabled), shared by both pages. A file picked or dropped on it loads into the code box, with Undo.
   The command field shows only for a script that already runs one.
 - [script-file.ts](views/script-file.ts) - Reads that file in the browser: its text, language (extension, then `#!` line)
-  and a name. Refuses files that are too big, empty or not text.
+  and a name. Refuses files that are too big, empty or not text. Also names and downloads a script's code as a file.
 - [ScheduleField.tsx](views/ScheduleField.tsx) - The schedule in that form: a choice and a time, or cron.
 - [History.tsx](views/History.tsx) - `HistoryTable`: audit entries (when, who and how, action, old → new values),
   used by the script page and the Audit page.

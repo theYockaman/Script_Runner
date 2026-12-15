@@ -1,9 +1,10 @@
 /**
- * Reading a script file someone picked or dropped, in the browser: its text, the language it is in and a name for it.
- * The text becomes the script's code, so nothing is uploaded until the form is saved.
+ * Script files in the browser, both ways. Reading one someone picked or dropped: its text, the language it is in and a
+ * name for it (the text becomes the script's code, so nothing is uploaded until the form is saved). And saving a
+ * script's code as a file.
  */
 
-import type { Language } from "../api/scripts-api.js";
+import type { Language, Script } from "../api/scripts-api.js";
 
 /** Far more than any script; a bigger file is almost surely the wrong one. */
 const MAX_BYTES = 500 * 1024;
@@ -48,4 +49,23 @@ export async function readScriptFile(file: File, languages: Language[]): Promise
   if (!code.trim()) throw new Error(`${file.name} is empty.`);
   const words = file.name.replace(/(.)\.[^.]+$/, "$1").replace(/[-_\s]+/g, " ").trim();
   return { code, language: languageOf(file.name, code, languages), name: words.charAt(0).toUpperCase() + words.slice(1) };
+}
+
+/** A file name for a script's code: "backup-daily.sh" for "Backup daily" in Bash. */
+export function fileNameOf(script: Pick<Script, "name" | "language">, languages: Language[]): string {
+  const extension = languages.find((l) => l.id === script.language)?.extensions[0] ?? ".txt";
+  const words = script.name.toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, "-").replace(/^[-.]+|[-.]+$/g, "");
+  return (words || "script").slice(0, 100) + extension;
+}
+
+/** Save text as a file, the way the browser saves any download. */
+export function downloadText(fileName: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000); // once the browser has surely started on it
 }
