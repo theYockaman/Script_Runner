@@ -23,14 +23,14 @@ test("add a script, run it, see its output, see it survive a reload, and delete 
   await expect(page.getByText("It hasn't run yet.")).toBeVisible();
 
   await page.getByRole("button", { name: "Run now" }).click();
-  const latest = page.getByRole("table", { name: "Runs" }).locator("tbody tr").first();
+  const latest = page.getByRole("region", { name: "Runs and output" }).locator("tbody tr").first();
   await expect(latest).toContainText("OK"); // by itself: the page follows the run and opens its output
-  const output = page.getByRole("table", { name: "Runs" }).locator("pre");
+  const output = page.getByRole("region", { name: "Runs and output" }).locator("pre");
   await expect(output.first()).toHaveText("e2e-output\n");
   await expect(output.nth(1)).toHaveText("e2e-error\n");
 
   await page.reload(); // saved by the API, not just drawn by the page
-  await expect(page.getByRole("table", { name: "Runs" }).locator("tbody tr")).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Runs and output" }).locator("tbody tr")).toHaveCount(1);
 
   await page.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("dialog", { name: "Delete this script?" }).getByRole("button", { name: "Delete" }).click();
@@ -55,9 +55,9 @@ test("inline Python runs with the script's variables", async ({ page }) => {
   await expect(page.getByRole("heading", { name })).toBeVisible();
 
   await page.getByRole("button", { name: "Run now" }).click();
-  const latest = page.getByRole("table", { name: "Runs" }).locator("tbody tr").first();
+  const latest = page.getByRole("region", { name: "Runs and output" }).locator("tbody tr").first();
   await expect(latest).toContainText("OK"); // by itself: the page follows the run and opens its output
-  await expect(page.getByRole("table", { name: "Runs" }).locator("pre").first()).toHaveText("hello playwright\n");
+  await expect(page.getByRole("region", { name: "Runs and output" }).locator("pre").first()).toHaveText("hello playwright\n");
 
   await page.getByRole("tab", { name: "Variables" }).click(); // the same name with another value
   await page.getByLabel("Value of WHO").fill("again");
@@ -65,7 +65,7 @@ test("inline Python runs with the script's variables", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Save variables" })).toBeDisabled();
   await page.reload();
   await page.getByRole("button", { name: "Run now" }).click();
-  await expect(page.getByRole("table", { name: "Runs" }).locator("pre").first()).toHaveText("hello again\n");
+  await expect(page.getByRole("region", { name: "Runs and output" }).locator("pre").first()).toHaveText("hello again\n");
 });
 
 test("a run shows its progress and its output while it goes", async ({ page }) => {
@@ -74,7 +74,7 @@ test("a run shows its progress and its output while it goes", async ({ page }) =
   await page.getByRole("button", { name: "Add script" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
   await page.getByRole("button", { name: "Run now" }).click();
-  const runs = page.getByRole("table", { name: "Runs" });
+  const runs = page.getByRole("region", { name: "Runs and output" });
   await expect(runs.getByText("1 of 3")).toBeVisible();
   await expect(runs.getByText("Counting")).toBeVisible();
   await expect(runs.locator("pre")).toContainText("line 60");
@@ -83,6 +83,9 @@ test("a run shows its progress and its output while it goes", async ({ page }) =
   await expect(runs.locator("tbody tr").first()).toContainText("OK");
   await expect(runs.locator("pre")).toContainText("finished");
   await expect(runs.getByRole("progressbar")).toHaveCount(0);
+  // On a desktop screen the runs and the output sit side by side, and the page doesn't scroll either way.
+  const scrolls = await page.locator("main").evaluate((main) => [main.scrollHeight - main.clientHeight, main.scrollWidth - main.clientWidth]);
+  expect(Math.max(...scrolls)).toBeLessThanOrEqual(1);
 });
 
 test("upload a script file, run it, see its output, and download it again", async ({ page }) => {
@@ -100,7 +103,7 @@ test("upload a script file, run it, see its output, and download it again", asyn
   await expect(page.getByRole("heading", { name })).toBeVisible();
 
   await page.getByRole("button", { name: "Run now" }).click();
-  const runs = page.getByRole("table", { name: "Runs" });
+  const runs = page.getByRole("region", { name: "Runs and output" });
   await expect(runs.locator("tbody tr").first()).toContainText("OK");
   await expect(runs.locator("pre").first()).toHaveText("from a file\n");
 

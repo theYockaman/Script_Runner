@@ -16,9 +16,10 @@ body { margin: 0; font-family: var(--yk-font); background: var(--yk-color-bg); c
 .app-two-lines > * { max-width: 100%; overflow-wrap: anywhere; }
 .app-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: var(--yk-space-3); align-items: start; }
 .app-table .app-schedule { white-space: nowrap; }
-/* A run still going, in the runs table: its badge over a thin bar. */
+/* A run still going, in the runs table: its badge and step (such as 10/14) over a thin bar. */
 .app-running { display: grid; gap: var(--yk-space-2); justify-items: start; width: 9rem; max-width: 100%; }
 .app-running > :last-child { width: 100%; }
+.app-running-top { display: flex; align-items: center; gap: var(--yk-space-2); font-variant-numeric: tabular-nums; }
 /* Output that is still growing: a steady height, so the page doesn't move with every line. */
 .app-live pre { height: 15rem; }
 /* A file's name with its button: a script's code, and one just loaded into the form. */
@@ -52,6 +53,29 @@ body { margin: 0; font-family: var(--yk-font); background: var(--yk-color-bg); c
 }
 .app-signed-out > div { width: min(40rem, 100%); }
 
+/*
+ * A page that fits the screen (Page's `fill`: a script's runs on a wide screen). The page frame's content takes the
+ * frame's height, and the tabs take what the header and details leave, so nothing scrolls.
+ */
+main:has(.app-fill) > div { height: 100%; }
+.app-fill { height: 100%; min-height: 0; }
+.app-fill > .app-fill-tabs { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.app-fill > .app-fill-tabs > [role="tabpanel"] { flex: 1 1 0; min-height: 0; }
+/* The runs beside the picked run's progress and output, each as tall as the space left. */
+.app-runs { display: grid; grid-template-columns: minmax(28rem, 5fr) minmax(0, 6fr); gap: var(--yk-space-4); height: 100%; min-height: 0; }
+.app-runs > * { min-height: 0; }
+.app-run-pane {
+  display: flex; flex-direction: column; gap: var(--yk-space-3); min-width: 0; padding: var(--yk-space-3) var(--yk-space-4);
+  border: 1px solid var(--yk-color-border); border-radius: var(--yk-radius-lg); background: var(--yk-color-bg);
+}
+.app-run-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--yk-space-1) var(--yk-space-3); font-size: var(--yk-text-sm); color: var(--yk-color-muted); }
+.app-run-pane > .app-run-output { flex: 1 1 0; min-height: 0; }
+.app-run-output > * { height: 100%; }
+.app-run-output .app-stream { flex: 1 1 0; min-height: 0; }
+.app-run-output .app-stream-box { flex: 1 1 0; min-height: 0; }
+.app-run-output .app-stream-box > div, .app-run-output .app-stream-box > div > div { height: 100%; }
+.app-run-output .app-stream-box pre { height: 100%; max-height: none; }
+
 /* Toasts (shell/toast.tsx): bottom right, newest last; full width on a phone. */
 .app-toasts { position: fixed; right: var(--yk-space-4); bottom: var(--yk-space-4); z-index: 1200; display: grid; gap: var(--yk-space-2); max-width: calc(100% - 2 * var(--yk-space-4)); }
 
@@ -83,6 +107,15 @@ body { margin: 0; font-family: var(--yk-font); background: var(--yk-color-bg); c
 .app-table .app-two-lines small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 400; }
 .app-table-empty td { padding: var(--yk-space-8) var(--yk-space-4); text-align: center; color: var(--yk-color-muted); }
 .app-table-foot { display: flex; align-items: center; gap: var(--yk-space-2); padding: var(--yk-space-2) var(--yk-space-3); border-top: 1px solid var(--yk-color-border); font-size: var(--yk-text-sm); color: var(--yk-color-muted); font-variant-numeric: tabular-nums; }
+/* fitRows: a page of rows as tall as the table (shell/table.tsx sizes it from the same row height), and one picked row. */
+.app-table-fit { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.app-table-fit .app-table-scroll { flex: 1 1 0; min-height: 0; overflow: auto; }
+.app-table-fit tbody tr:not(.app-table-empty) { height: 3.25rem; }
+.app-table-fit :is(th, td) { padding-inline: var(--yk-space-3); }
+.app-table-fit td { padding-block: var(--yk-space-1); white-space: nowrap; }
+.app-table-pick { cursor: pointer; }
+.app-table-pick:hover td { background: color-mix(in srgb, var(--yk-color-text) 4%, transparent); }
+.app-table-selected td, .app-table-selected:hover td { background: color-mix(in srgb, var(--yk-color-primary) 10%, transparent); }
 .app-changes { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
 
 /* History: a line for each change; its details are values before and after, and the code lines that changed. */
@@ -100,14 +133,14 @@ body { margin: 0; font-family: var(--yk-font); background: var(--yk-color-bg); c
 
 /* Narrow: each row is a card, each cell "label   value". */
 @container (max-width: 620px) {
-  .app-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .app-table :is(table, tbody, tr, td) { display: block; }
-  .app-table tbody tr { padding: var(--yk-space-2) var(--yk-space-4); border-bottom: 1px solid var(--yk-color-border); }
-  .app-table tbody tr:last-child { border-bottom: 0; }
-  .app-table tbody td { padding: var(--yk-space-1) 0; border: 0; }
-  .app-table td[data-label] { display: flex; justify-content: space-between; gap: var(--yk-space-4); text-align: end; }
-  .app-table td[data-label]::before { content: attr(data-label); color: var(--yk-color-muted); text-align: start; flex: none; }
-  .app-table td[data-label]:not(:first-child) .app-two-lines { justify-items: end; }
-  .app-table td[data-label]:first-child { font-weight: 600; text-align: start; }
-  .app-table td[data-label]:first-child::before { content: none; }
+  .app-table:not(.app-table-fit) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .app-table:not(.app-table-fit) :is(table, tbody, tr, td) { display: block; }
+  .app-table:not(.app-table-fit) tbody tr { padding: var(--yk-space-2) var(--yk-space-4); border-bottom: 1px solid var(--yk-color-border); }
+  .app-table:not(.app-table-fit) tbody tr:last-child { border-bottom: 0; }
+  .app-table:not(.app-table-fit) tbody td { padding: var(--yk-space-1) 0; border: 0; }
+  .app-table:not(.app-table-fit) td[data-label] { display: flex; justify-content: space-between; gap: var(--yk-space-4); text-align: end; }
+  .app-table:not(.app-table-fit) td[data-label]::before { content: attr(data-label); color: var(--yk-color-muted); text-align: start; flex: none; }
+  .app-table:not(.app-table-fit) td[data-label]:not(:first-child) .app-two-lines { justify-items: end; }
+  .app-table:not(.app-table-fit) td[data-label]:first-child { font-weight: 600; text-align: start; }
+  .app-table:not(.app-table-fit) td[data-label]:first-child::before { content: none; }
 }

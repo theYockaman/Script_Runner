@@ -25,6 +25,12 @@ export function progressOf(stdout: string): Progress | null {
   return null;
 }
 
+/** How far along, in a few characters: "10/14" or "45%" (`words`: "10 of 14"). */
+export function stepsOf(progress: Progress, words = false): string {
+  if (progress.max === 100) return `${Math.round(progress.value)}%`;
+  return `${Math.floor(progress.value)}${words ? " of " : "/"}${progress.max}`;
+}
+
 /** What a script printed, without its progress lines. */
 export const withoutProgress = (stdout: string): string => stdout.split("\n").filter((line) => !LINE.test(line.trimEnd())).join("\n");
 
