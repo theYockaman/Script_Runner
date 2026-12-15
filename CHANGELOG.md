@@ -26,6 +26,9 @@ Changed (check these when moving over):
     Pasting `KEY=VALUE` lines adds several. (Edit no longer has them; New script does.)
   - Fixed: an edit that changed only a variable's value was dropped, though the page said it was saved. The history now
     names the variables that changed, never their values.
+  - A run shows a progress bar and its output while it goes (saved every second; the last 100,000 characters until it
+    ends, then all of it). A script sets the bar by printing lines like `[progress] 3/10 Copying files` or
+    `[progress] 45%`; without them the bar only shows that it is busy.
   - A new script's source is a file or typed code. An uploaded or dropped file (up to 500 KB) loads into a code box to
     check, with its language and name filled in. The form no longer adds scripts that run a command on the server; the
     API still does, and those already there can still be edited.

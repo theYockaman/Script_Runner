@@ -18,39 +18,14 @@ import { Ago, CodeArea, LoadError, Loading, Page, TwoLines, when } from "../shel
 import { later } from "../shell/undo.js";
 import { message, useLoad, usePolling } from "../shell/useLoad.js";
 import { HistoryTable } from "./History.js";
+import { RunOutput, RunResult, RunTime } from "./RunOutput.js";
 import { ScriptForm } from "./ScriptForm.js";
 import { downloadText, fileNameOf } from "./script-file.js";
-import { Outcome, Source, refreshEvery, scheduleWords } from "./Scripts.js";
+import { Source, refreshEvery, scheduleWords } from "./Scripts.js";
 import { VariablesTab, unsaved } from "./Variables.js";
 import { type Variable, variablesSummary } from "./env-text.js";
 
-/** How long a run took, such as "3 s" or "2 min 5 s"; "" while it runs. */
-export function duration(run: Run): string {
-  if (!run.finished_at) return "";
-  const seconds = Math.max(0, Math.round((Date.parse(run.finished_at) - Date.parse(run.started_at)) / 1000));
-  if (seconds < 1) return "under 1 s";
-  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
-}
-
 const TRIGGERS: Record<string, string> = { manual: "Run by hand", schedule: "On schedule", imported: "Imported" };
-
-/** A run's output: what it wrote to stdout and stderr, each in its own block. */
-function Output({ run }: { run: Run }) {
-  if (running(run)) return <span className="app-muted">Its output shows here when it finishes.</span>;
-  if (!run.stdout && !run.stderr) return <span className="app-muted">It printed nothing.</span>;
-  const block = (label: string, text: string) => (text ? (
-    <Stack gap={1}>
-      <strong>{label}</strong>
-      <CodeArea plain code={text} />
-    </Stack>
-  ) : null);
-  return (
-    <Stack gap={3}>
-      {block("Standard output", run.stdout)}
-      {block("Standard error", run.stderr)}
-    </Stack>
-  );
-}
 
 export function ScriptPage({ id }: { id: string }) {
   const { api } = useSession();
@@ -132,8 +107,8 @@ function Loaded(props: { scripts: ScriptsClient; script: Script; languages: Awai
           caption="Runs"
           columns={[
             { key: "started_at", label: "Started", sortable: true, cell: (r) => <TwoLines top={<Ago at={r.started_at} />} bottom={when(r.started_at)} /> },
-            { key: "outcome", label: "Result", cell: (r) => <Outcome run={r} /> },
-            { key: "duration", label: "Took", cell: duration },
+            { key: "outcome", label: "Result", cell: (r) => <RunResult run={r} /> },
+            { key: "duration", label: "Took", cell: (r) => <RunTime run={r} /> },
             { key: "trigger", label: "How", cell: (r) => TRIGGERS[r.trigger] ?? r.trigger },
           ]}
           load={(query) => scripts.runs(script.id, query)}
@@ -146,7 +121,7 @@ function Loaded(props: { scripts: ScriptsClient; script: Script; languages: Awai
           refreshEvery={(rows) => refreshEvery(rows.some(running))}
           openKey={started}
           expandLabel="Output"
-          expand={(r) => <Output run={r} />}
+          expand={(r) => <RunOutput run={r} />}
         />
       ),
     },

@@ -212,12 +212,12 @@ describe("scripts", () => {
     expect(screen.getByText("Inline (1 line)")).toBeTruthy();
   });
 
-  const drop = (file: File) => fireEvent.drop(screen.getByRole("button", { name: /^Drop a script file here/ }), { dataTransfer: { files: [file], types: ["Files"] } });
+  const drop = async (file: File) => fireEvent.drop(await screen.findByRole("button", { name: /^Drop a script file here/ }), { dataTransfer: { files: [file], types: ["Files"] } });
 
   it("loads an uploaded file into the form to check, change and save", async () => {
     open("#/scripts");
     await press("New script");
-    drop(new File(["import os\r\nprint('hi')\r\n"], "daily-report.py"));
+    await drop(new File(["import os\r\nprint('hi')\r\n"], "daily-report.py"));
     expect((await screen.findByText(/^Loaded daily-report.py/)).textContent).toContain("Check it, then save.");
     expect((await field(/^Name/)).value).toBe("Daily report");
     expect((await field("Language")).value).toBe("python");
@@ -235,14 +235,14 @@ describe("scripts", () => {
     fireEvent.click(await field("Type code"));
     await type("Code", "echo typed");
     fireEvent.click(await field("Upload a file"));
-    drop(new File(["puts 1"], "tool.rb"));
+    await drop(new File(["puts 1"], "tool.rb"));
     expect((await screen.findByText(/^Loaded tool.rb/)).textContent).toContain("Ruby isn't installed on the server");
     expect((await field(/^Name/)).value).toBe("Mine");
     await press("Undo");
     expect((await field("Code")).value).toBe("echo typed");
     expect((await field("Language")).value).toBe("auto");
 
-    drop(new File([new Uint8Array([0x89, 0x50, 0, 1])], "photo.png"));
+    await drop(new File([new Uint8Array([0x89, 0x50, 0, 1])], "photo.png"));
     expect(await screen.findByText("photo.png isn't a text file, so it can't run as a script.")).toBeTruthy();
     expect((await field("Code")).value).toBe("echo typed");
   });
@@ -330,6 +330,32 @@ describe("scripts", () => {
     await press("Save");
     await heading("Merge PRs");
     expect(server.scripts[0]!.env).toContain("GITHUB_TOKEN=abc");
+  });
+
+  it("shows a run's progress and what it has printed so far, then its result", async () => {
+    open("#/scripts/1", {}, (s) => {
+      withVariables(s);
+      s.runs.push({ id: 1, script_id: 1, trigger: "schedule", started_at: new Date(Date.now() - 65_000).toISOString(), finished_at: null, exit_code: null, stdout: "[progress] 3/22 winston\nhello\n", stderr: "" });
+    });
+    const runs = within(await table("Runs"));
+    const bar = await runs.findByRole("progressbar");
+    expect([bar.getAttribute("aria-valuenow"), bar.getAttribute("aria-valuemax")]).toEqual(["3", "22"]);
+    expect(runs.getByText(/^1 min \d+ s$/)).toBeTruthy(); // so far
+    await press("Output", runs);
+    expect(runs.getByText("winston")).toBeTruthy();
+    expect(runs.getByText("3 of 22")).toBeTruthy();
+    expect(runs.getByText("hello").closest("pre")?.textContent).not.toContain("[progress]");
+
+    Object.assign(server.runs[0]!, { stdout: "just text\n" }); // no progress lines: a bar that only says it is busy
+    await press("Refresh runs");
+    expect(await runs.findByText(/have the script print lines like/)).toBeTruthy();
+    expect(runs.getAllByRole("progressbar").every((b) => !b.hasAttribute("aria-valuenow"))).toBe(true);
+
+    Object.assign(server.runs[0]!, { finished_at: new Date().toISOString(), exit_code: 0, stdout: "[progress] 22/22\nall done\n" });
+    await press("Refresh runs");
+    expect(await runs.findByText("OK")).toBeTruthy();
+    expect(runs.getByText("all done")).toBeTruthy();
+    expect(runs.queryByRole("progressbar")).toBeNull();
   });
 
   it("shows staff the variables' names only", async () => {

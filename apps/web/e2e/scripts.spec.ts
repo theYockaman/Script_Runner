@@ -68,6 +68,23 @@ test("inline Python runs with the script's variables", async ({ page }) => {
   await expect(page.getByRole("table", { name: "Runs" }).locator("pre").first()).toHaveText("hello again\n");
 });
 
+test("a run shows its progress and its output while it goes", async ({ page }) => {
+  const name = unique("E2E live");
+  await fillNewScript(page, name, "echo '[progress] 1/3 Counting'; for i in $(seq 60); do echo line $i; done; sleep 5; echo finished");
+  await page.getByRole("button", { name: "Add script" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await page.getByRole("button", { name: "Run now" }).click();
+  const runs = page.getByRole("table", { name: "Runs" });
+  await expect(runs.getByText("1 of 3")).toBeVisible();
+  await expect(runs.getByText("Counting")).toBeVisible();
+  await expect(runs.locator("pre")).toContainText("line 60");
+  await expect(runs.getByText("line 60", { exact: true })).toBeInViewport(); // the box follows the newest line
+  await expect(runs.locator("tbody tr").first()).toContainText("Running"); // all of that before it ended
+  await expect(runs.locator("tbody tr").first()).toContainText("OK");
+  await expect(runs.locator("pre")).toContainText("finished");
+  await expect(runs.getByRole("progressbar")).toHaveCount(0);
+});
+
 test("upload a script file, run it, see its output, and download it again", async ({ page }) => {
   const name = unique("E2E upload");
   await page.goto("/#/scripts");

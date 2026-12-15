@@ -16,6 +16,11 @@ body { margin: 0; font-family: var(--yk-font); background: var(--yk-color-bg); c
 .app-two-lines > * { max-width: 100%; overflow-wrap: anywhere; }
 .app-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: var(--yk-space-3); align-items: start; }
 .app-table .app-schedule { white-space: nowrap; }
+/* A run still going, in the runs table: its badge over a thin bar. */
+.app-running { display: grid; gap: var(--yk-space-2); justify-items: start; width: 9rem; max-width: 100%; }
+.app-running > :last-child { width: 100%; }
+/* Output that is still growing: a steady height, so the page doesn't move with every line. */
+.app-live pre { height: 15rem; }
 /* A file's name with its button: a script's code, and one just loaded into the form. */
 .app-file-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--yk-space-3); }
 .app-file-bar > span { min-width: 0; overflow-wrap: anywhere; font-family: var(--yk-font-mono); font-size: var(--yk-text-sm); }
