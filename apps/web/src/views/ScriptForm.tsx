@@ -1,8 +1,9 @@
 /**
  * `ScriptForm`: the fields for adding or editing a script, shared by `#/scripts` and `#/scripts/:id`.
- * A script runs either its own code in a chosen language, typed here or loaded from a file, or a command / file path
- * on the server. A file can be dropped anywhere on the form: it goes into the code box to check and change, and fills
- * in the language, and the name when there is none.
+ * A script is its own code in a chosen language, loaded from a file or typed here. A file can be dropped anywhere on
+ * the form: it goes into the code box to check and change, and fills in the language, and the name when there is none.
+ * A script that runs a command on the server (added through the API, or imported) can still be edited as one; that
+ * choice shows only for those.
  */
 
 import { Alert, Button, Checkbox, FileUpload, Input, RadioGroup, Select, Stack, Textarea } from "@theyockaman/ui";
@@ -16,6 +17,9 @@ const HELP =
   "From extension picks the interpreter from the file name (.sh, .py, .js, .ts, .ps1, .rb, .pl, .php). " +
   "Anything else runs as a shell command in the scripts folder.";
 const MONO = { fontFamily: "var(--yk-font-mono)" };
+
+/** Where the script comes from: a file picked here, code typed here, or a command on the server. */
+type Mode = "upload" | "type" | "command";
 
 export interface ScriptFormProps {
   languages: Language[];
@@ -31,7 +35,7 @@ export function ScriptForm({ languages, initial, submitLabel, onSubmit, onCancel
   const [form, setForm] = useState({
     name: initial?.name ?? "",
     language: initial?.language ?? "auto",
-    mode: initial && !initial.code ? "file" : "inline",
+    mode: (!initial ? "upload" : initial.code ? "type" : "command") as Mode,
     command: initial?.command ?? "",
     code: initial?.code ?? "",
     schedule: initial?.schedule ?? "",
@@ -50,9 +54,9 @@ export function ScriptForm({ languages, initial, submitLabel, onSubmit, onCancel
     try {
       const { code, language, name } = await readScriptFile(file, languages);
       setLoaded({ file: file.name, before: form });
-      set({ mode: "inline", code, language: language ?? "auto", ...(form.name.trim() ? {} : { name }) });
+      set({ mode: "upload", code, language: language ?? "auto", ...(form.name.trim() ? {} : { name }) });
     } catch (failure) {
-      set({ mode: "inline" }); // where the message shows
+      set({ mode: "upload" }); // where the message shows
       setFileError(message(failure));
     }
   }
@@ -72,9 +76,11 @@ export function ScriptForm({ languages, initial, submitLabel, onSubmit, onCancel
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
     if (saving) return;
+    const inline = form.mode !== "command";
+    if (inline && !form.code.trim()) return setError(form.mode === "upload" ? "Choose a file first, or type the code instead." : "Type the code to run.");
+    if (inline && form.language === "auto") return setError("Choose the code's language.");
     setError(null);
     setSaving(true);
-    const inline = form.mode === "inline";
     try {
       await onSubmit({
         name: form.name,
@@ -102,15 +108,19 @@ export function ScriptForm({ languages, initial, submitLabel, onSubmit, onCancel
           name="mode"
           orientation="horizontal"
           value={form.mode}
-          onChange={(mode) => set({ mode })}
-          options={[{ value: "inline", label: "Type or upload code" }, { value: "file", label: "Run a command" }]}
+          onChange={(mode) => set({ mode: mode as Mode })}
+          options={[
+            { value: "upload", label: "Upload a file" },
+            { value: "type", label: "Type code" },
+            ...(initial?.command ? [{ value: "command", label: "Command on the server" }] : []),
+          ]}
         />
-        {form.mode === "file" ? (
+        {form.mode === "command" ? (
           <Input name="command" label="Command or file path" placeholder="e.g. backup-daily.sh or report.py --full" style={MONO} spellCheck={false} autoCapitalize="none" value={form.command} onChange={(e) => set({ command: e.target.value })} />
         ) : (
           <Stack gap={2}>
-            <FileUpload compact multiple={false} files={[]} title="Drop a script file here" error={fileError ?? undefined} onAdd={(files) => void load(files[0])} />
-            {loaded ? (
+            {form.mode === "upload" ? <FileUpload compact multiple={false} files={[]} title="Drop a script file here" error={fileError ?? undefined} onAdd={(files) => void load(files[0])} /> : null}
+            {form.mode === "upload" && loaded ? (
               <div className="app-loaded">
                 <span role="status">
                   Loaded {loaded.file}.{" "}
@@ -119,17 +129,17 @@ export function ScriptForm({ languages, initial, submitLabel, onSubmit, onCancel
                 <Button type="button" size="sm" variant="ghost" onClick={undoLoad}>Undo</Button>
               </div>
             ) : null}
-            <Textarea name="code" label="Code" rows={10} placeholder="Type or paste your code" style={MONO} spellCheck={false} autoCapitalize="none" value={form.code} onChange={(e) => set({ code: e.target.value })} />
+            {form.mode === "type" || loaded || form.code ? <Textarea name="code" label="Code" rows={10} placeholder="Type or paste your code" style={MONO} spellCheck={false} autoCapitalize="none" value={form.code} onChange={(e) => set({ code: e.target.value })} /> : null}
           </Stack>
         )}
         <Select
           name="language"
           label="Language"
-          hint={form.mode === "file" ? HELP : undefined}
+          hint={form.mode === "command" ? HELP : undefined}
           value={form.language}
           onChange={(e) => set({ language: e.target.value })}
           options={[
-            { value: "auto", label: form.mode === "file" ? "From extension" : "Choose a language" },
+            { value: "auto", label: form.mode === "command" ? "From extension" : "Choose a language" },
             ...languages.map((l) => ({ value: l.id, disabled: !l.available, label: l.available ? `${l.label} (${l.extensions.join(", ")})` : `${l.label} (not installed)` })),
           ]}
         />

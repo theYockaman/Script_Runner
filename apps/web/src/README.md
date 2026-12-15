@@ -68,8 +68,9 @@ Views (`views/`), one file per page:
   script dialog (`n`). Also `Source`, `Outcome` and `scheduleWords`, which the other pages share.
 - [Script.tsx](views/Script.tsx) - `#/scripts/:id`: one script, with tabs for its runs and their output, its code, and
   its history. Admins also get Run now (`r`), an Edit dialog and Delete; Delete asks first, then goes back to the list with an Undo toast.
-- [ScriptForm.tsx](views/ScriptForm.tsx) - The add and edit fields (name, code or a command, language, schedule,
-  variables, enabled), shared by both pages. A file picked or dropped on it loads into the code box, with Undo.
+- [ScriptForm.tsx](views/ScriptForm.tsx) - The add and edit fields (name, code from a file or typed, language,
+  schedule, variables, enabled), shared by both pages. A file picked or dropped on it loads into the code box, with Undo.
+  The command field shows only for a script that already runs one.
 - [script-file.ts](views/script-file.ts) - Reads that file in the browser: its text, language (extension, then `#!` line)
   and a name. Refuses files that are too big, empty or not text.
 - [ScheduleField.tsx](views/ScheduleField.tsx) - The schedule in that form: a choice and a time, or cron.

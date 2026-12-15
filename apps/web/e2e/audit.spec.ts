@@ -36,8 +36,9 @@ test("add, edit and delete each leave one entry in the Audit page", async ({ pag
   await page.goto("/#/scripts");
   await page.getByText("New script", { exact: true }).click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
-  await page.getByText("Run a command", { exact: true }).click();
-  await page.getByLabel("Command or file path").fill("echo logged");
+  await page.getByText("Type code", { exact: true }).click();
+  await page.getByLabel("Code", { exact: true }).fill("echo logged");
+  await page.getByLabel("Language").selectOption("bash");
   await page.getByRole("button", { name: "Add script" }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
   await page.getByText("Edit", { exact: true }).click();

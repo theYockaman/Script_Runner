@@ -12,8 +12,9 @@ async function openNewScript(page: Page, title: string): Promise<string> {
   await page.goto("/#/scripts");
   await page.getByText("New script", { exact: true }).click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(title);
-  await page.getByText("Run a command", { exact: true }).click();
-  await page.getByLabel("Command or file path").fill("echo");
+  await page.getByText("Type code", { exact: true }).click();
+  await page.getByLabel("Code", { exact: true }).fill("echo");
+  await page.getByLabel("Language").selectOption("bash");
   await page.getByRole("button", { name: "Add script" }).click();
   await expect(page.locator(".toast", { hasText: "Script added" })).toBeVisible();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();

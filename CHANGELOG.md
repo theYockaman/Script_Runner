@@ -22,8 +22,9 @@ Changed (check these when moving over):
   - Scripts can be run from the list. Lists and runs update by themselves, and a run you start opens its own output.
   - New script and Edit are dialogs, with the schedule picked as "Weekdays" and a time (or typed as cron) and shown
     in words. A script's runs, code and history are tabs.
-  - New script starts with a code box: type in it, or upload or drop a file (up to 500 KB) to load it there, with its
-    language and name filled in. Running a command or a file already on the server is the other choice.
+  - A new script's source is a file or typed code. An uploaded or dropped file (up to 500 KB) loads into a code box to
+    check, with its language and name filled in. The form no longer adds scripts that run a command on the server; the
+    API still does, and those already there can still be edited.
 - **Sign-in:** accounts with roles instead of `SCRIPT_RUNNER_USERS` in `.env`. Make the first admin with
   `script_runner users create-admin`. `SECRET_KEY`, `SESSION_MAX_AGE_HOURS` and `COOKIE_SECURE` are gone.
   Passwords need 8 characters or more.

@@ -34,15 +34,12 @@ const answer = async (name: string): Promise<void> => press(name, within(await s
 const key = (name: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(document.body, { key: name, ...init });
 
 /** Fill the New script form and send it. */
-async function addScript(values: { name: string; command?: string; code?: string; language?: string; schedule?: string }): Promise<void> {
+async function addScript(values: { name: string; code: string; language?: string | null; schedule?: string }): Promise<void> {
   await press("New script");
   await type(/^Name/, values.name);
-  if (values.code !== undefined) await type("Code", values.code);
-  else {
-    fireEvent.click(await field("Run a command"));
-    await type("Command or file path", values.command ?? "");
-  }
-  if (values.language) await type("Language", values.language);
+  fireEvent.click(await field("Type code"));
+  await type("Code", values.code);
+  if (values.language !== null) await type("Language", values.language ?? "bash");
   if (values.schedule) {
     await type("Schedule", "custom");
     await type(/^Cron/, values.schedule);
@@ -153,18 +150,18 @@ describe("scripts", () => {
     expect(screen.getByText("Not installed on the server: Ruby.")).toBeTruthy();
     await press("New script");
     expect(screen.getByRole<HTMLOptionElement>("option", { name: "Ruby (not installed)" }).disabled).toBe(true);
-    expect(screen.getByLabelText("Code")).toBeTruthy(); // code is the default source
-    expect(screen.queryByLabelText("Command or file path")).toBeNull();
+    expect(screen.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual(["Upload a file", "Type code"]);
+    expect(screen.queryByLabelText("Code")).toBeNull(); // a file is the default source: its code shows once it's loaded
     await type(/^Name/, "Never mind");
     await press("Cancel");
     await press("New script"); // at once, while the dialog is still closing
     expect((await field(/^Name/)).value).toBe("");
     await press("Cancel");
 
-    await addScript({ name: "Backup", command: "backup.sh", schedule: "0 2 * * *" });
+    await addScript({ name: "Backup", code: "backup.sh", schedule: "0 2 * * *" });
     expect(await heading("Backup")).toBeTruthy();
     expect(location.hash).toBe("#/scripts/1");
-    expect(server.scripts[0]).toMatchObject({ command: "backup.sh", code: null, language: null, schedule: "0 2 * * *" });
+    expect(server.scripts[0]).toMatchObject({ command: "", code: "backup.sh", language: "bash", schedule: "0 2 * * *" });
     expect(await screen.findByText("It hasn't run yet.")).toBeTruthy();
 
     await press("Run now");
@@ -194,10 +191,20 @@ describe("scripts", () => {
     expect(server.scripts).toHaveLength(0);
   });
 
-  it("adds inline code in a language, and shows the API's error when one is missing", async () => {
+  it("adds typed code in a language, and asks for the file, the code or the language when one is missing", async () => {
     open("#/scripts");
-    await addScript({ name: "Hello", code: "print('hi')" });
-    expect((await screen.findByRole("alert")).textContent).toBe("Inline code needs a language (only file paths can use their extension)");
+    await press("New script");
+    await type(/^Name/, "Hello");
+    const refused = async (text: string): Promise<void> => {
+      await press("Add script");
+      await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(text));
+    };
+    await refused("Choose a file first, or type the code instead.");
+    fireEvent.click(await field("Type code"));
+    await refused("Type the code to run.");
+    await type("Code", "print('hi')");
+    await refused("Choose the code's language.");
+    expect(server.scripts).toHaveLength(0);
     await type("Language", "python");
     await press("Add script");
     await heading("Hello");
@@ -225,7 +232,9 @@ describe("scripts", () => {
     open("#/scripts");
     await press("New script");
     await type(/^Name/, "Mine");
+    fireEvent.click(await field("Type code"));
     await type("Code", "echo typed");
+    fireEvent.click(await field("Upload a file"));
     drop(new File(["puts 1"], "tool.rb"));
     expect((await screen.findByText(/^Loaded tool.rb/)).textContent).toContain("Ruby isn't installed on the server");
     expect((await field(/^Name/)).value).toBe("Mine");
@@ -238,18 +247,37 @@ describe("scripts", () => {
     expect((await field("Code")).value).toBe("echo typed");
   });
 
-  it("takes a file dropped anywhere on the form, even while a command is picked", async () => {
+  it("takes a file dropped anywhere on the form, even while typing code", async () => {
     open("#/scripts");
     await press("New script");
-    fireEvent.click(await field("Run a command"));
-    fireEvent.drop(await field("Command or file path"), { dataTransfer: { files: [new File(["echo hi"], "notes.txt")], types: ["Files"] } });
+    fireEvent.click(await field("Type code"));
+    fireEvent.drop(await field("Code"), { dataTransfer: { files: [new File(["echo hi"], "notes.txt")], types: ["Files"] } });
     expect((await screen.findByText(/^Loaded notes.txt/)).textContent).toContain("Choose its language");
     expect((await field("Code")).value).toBe("echo hi");
   });
 
+  it("still edits a script that runs a command, and can turn it into code", async () => {
+    open("#/scripts/1", {}, (s) => s.scripts.push({ id: 1, name: "Old", command: "old.sh --all", code: null, language: null, schedule: null, enabled: true, env: "",
+      created_at: "2026-12-09T12:00:00Z", updated_at: "2026-12-09T12:00:00Z", next_run: null, last_run: null }));
+    await heading("Old");
+    await press("Edit");
+    expect((await field("Command or file path")).value).toBe("old.sh --all");
+    await type(/^Name/, "Renamed");
+    await press("Save");
+    await heading("Renamed");
+    expect(server.scripts[0]).toMatchObject({ command: "old.sh --all", code: null, language: null });
+
+    await press("Edit");
+    fireEvent.click(await field("Type code"));
+    await type("Code", "echo new");
+    await type("Language", "bash");
+    await press("Save");
+    await waitFor(() => expect(server.scripts[0]).toMatchObject({ command: "", code: "echo new", language: "bash" }));
+  });
+
   it("edits a script and shows who changed what on its page", async () => {
     open("#/scripts");
-    await addScript({ name: "Backup", command: "backup.sh" });
+    await addScript({ name: "Backup", code: "backup.sh" });
     await heading("Backup");
     expect(screen.queryByLabelText(/^Name/)).toBeNull(); // the edit form waits behind "Edit"
     await press("Edit");
@@ -280,7 +308,7 @@ describe("scripts", () => {
 describe("the audit log and users", () => {
   it("shows admins the whole log as text, and tells staff it is for admins only", async () => {
     open("#/scripts");
-    await addScript({ name: "<b>Bread</b>", command: "echo" });
+    await addScript({ name: "<b>Bread</b>", code: "echo" });
     await heading("<b>Bread</b>");
     await go("#/audit");
     const log = await table("Audit log");
@@ -436,8 +464,9 @@ describe("the overview and live updates", () => {
     open("#/scripts");
     await press("New script");
     await type(/^Name/, "Report");
-    fireEvent.click(await field("Run a command"));
-    await type("Command or file path", "report.py");
+    fireEvent.click(await field("Type code"));
+    await type("Code", "echo");
+    await type("Language", "bash");
     expect(screen.queryByLabelText(/^Enabled/)).toBeNull(); // nothing to pause without a schedule
     await type("Schedule", "weekly");
     await type("Day", "5");
@@ -462,7 +491,7 @@ describe("the overview and live updates", () => {
 describe("notifications", () => {
   it("tells the admins when a script starts failing, with the count, and staff not at all", async () => {
     open("#/scripts");
-    await addScript({ name: "Flaky", command: "sh -c 'exit 1'" });
+    await addScript({ name: "Flaky", code: "exit 1" });
     await heading("Flaky");
     await press("Run now");
     await within(await table("Runs")).findByText("Exit 1");

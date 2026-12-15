@@ -3,13 +3,14 @@
 import { type Page } from "@playwright/test";
 import { expect, test, unique } from "./fixtures.js";
 
-/** Open the New script form on the list page and fill a shell command script. */
+/** Open the New script form on the list page and fill in bash code. */
 async function fillNewScript(page: Page, name: string, command: string): Promise<void> {
   await page.goto("/#/scripts");
   await page.getByText("New script", { exact: true }).click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
-  await page.getByText("Run a command", { exact: true }).click();
-  await page.getByLabel("Command or file path").fill(command);
+  await page.getByText("Type code", { exact: true }).click();
+  await page.getByLabel("Code", { exact: true }).fill(command);
+  await page.getByLabel("Language").selectOption("bash");
 }
 
 test("add a script, run it, see its output, see it survive a reload, and delete it", async ({ page }) => {
@@ -44,6 +45,7 @@ test("inline Python runs with the script's variables", async ({ page }) => {
   await page.getByText("New script", { exact: true }).click();
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
   await page.getByLabel("Language").selectOption("python");
+  await page.getByText("Type code", { exact: true }).click();
   await page.getByLabel("Code", { exact: true }).fill("import os\nprint('hello', os.environ['WHO'])");
   await page.getByLabel("Environment variables (optional)").fill("WHO=playwright");
   await page.getByRole("button", { name: "Add script" }).click();
