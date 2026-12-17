@@ -1,7 +1,7 @@
 /** Progress lines: the last one counts, and they stay out of the output shown. */
 
 import { describe, expect, it } from "vitest";
-import { progressOf, seconds, withoutProgress } from "../src/views/run-progress.js";
+import { progressOf, seconds, stepsOf, withoutProgress } from "../src/views/run-progress.js";
 
 describe("run progress", () => {
   it.each([
@@ -15,6 +15,12 @@ describe("run progress", () => {
 
   it("leaves the lines out of the output", () => {
     expect(withoutProgress("one\n[progress] 1/2 A\ntwo\n[progress] 2/2\n")).toBe("one\ntwo\n");
+  });
+
+  it("says how far along in a few characters, or in words", () => {
+    expect(stepsOf({ value: 10, max: 14, text: "Merging" })).toBe("10/14");
+    expect(stepsOf({ value: 13.5, max: 14, text: "" }, true)).toBe("13 of 14");
+    expect(stepsOf({ value: 44.6, max: 100, text: "" })).toBe("45%");
   });
 
   it("says how long in words", () => expect([0, 3, 60, 125].map(seconds)).toEqual(["under 1 s", "3 s", "1 min 0 s", "2 min 5 s"]));

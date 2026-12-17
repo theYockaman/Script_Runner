@@ -32,6 +32,7 @@ Shell (`shell/`):
 - [table.tsx](shell/table.tsx) - `ServerTable`: columns, sortable headers, a filter box, Previous/Next paging and
   expandable rows, with the API doing the sorting, filtering and paging (`load(query)` returns a `Page`). Rows become
   cards on a narrow screen. `refreshEvery` reloads it quietly, and `openKey` opens a row. The scripts list is the example.
+  `onSelect` and `selected` pick a row to show beside it instead, and `fitRows` sizes each page to the table's height.
 - [confirm.tsx](shell/confirm.tsx) - `useConfirm()`: asks in the kit's `Modal`; a `destructive` question starts on Cancel.
 - [toast.tsx](shell/toast.tsx) - `toast(message, { kind, action, onClose })` and `<ToastArea>`: the kit's `Toast`, with
   a close reason, paused while hovered or focused.
@@ -68,8 +69,9 @@ Views (`views/`), one file per page:
   script dialog (`n`). Also `Source`, `Outcome` and `scheduleWords`, which the other pages share.
 - [Script.tsx](views/Script.tsx) - `#/scripts/:id`: one script, with tabs for its runs and their output, its code (with
   Download), its variables, and its history. Admins also get Run now (`r`), an Edit dialog and Delete; Delete asks first, then goes back to the list with an Undo toast.
-- [RunOutput.tsx](views/RunOutput.tsx) - A run in that page's table: its result or progress bar, how long it has taken,
-  and its output, which grows while it runs.
+  On a wide screen the Runs tab fits the screen: the runs on the left, the picked run's output on the right.
+- [RunOutput.tsx](views/RunOutput.tsx) - A run in that page's table: its result or progress bar with its step (10/14),
+  how long it has taken, and its output, which grows while it runs (`fill`: as tall as its parent, beside the table).
 - [run-progress.ts](views/run-progress.ts) - Reads the `[progress] 3/10 Copying files` lines a script prints.
 - [ScriptForm.tsx](views/ScriptForm.tsx) - The add and edit fields (name, code from a file or typed, language,
   schedule, enabled, and a new script's variables), shared by both pages. A file picked or dropped on it loads into the code box, with Undo.

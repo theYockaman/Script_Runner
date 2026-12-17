@@ -10,11 +10,13 @@ export function Page(props: {
   actions?: ReactNode;
   badges?: ReactNode;
   back?: { href: string; label?: ReactNode };
+  /** Fit the page to the screen: the last child takes the height that is left, and the page itself doesn't scroll. */
+  fill?: boolean;
   children: ReactNode;
 }) {
-  const { children, ...header } = props;
+  const { children, fill, ...header } = props;
   return (
-    <Stack gap={4}>
+    <Stack gap={4} className={fill ? "app-fill" : undefined}>
       <PageHeader {...header} />
       {children}
     </Stack>

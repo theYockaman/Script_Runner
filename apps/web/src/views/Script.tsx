@@ -3,16 +3,20 @@
  * variables and its history (who added and changed it, from the audit log). A run started here opens its own output, and the page
  * follows it until it ends. Admins also get Run now, Edit (a dialog) and Delete; Delete asks first, goes back to the
  * list at once, and is sent a few seconds later unless undone.
+ *
+ * On a wide screen the Runs tab fits the screen with nothing to scroll: the runs, as many as fit, on the left, and the
+ * picked run's progress and output on the right (the newest run, or the one just started, until another is picked).
+ * On a narrower screen each run opens its output under it.
  */
 
-import { Badge, Button, Card, DescriptionList, Modal, Stack, type TabItem, Tabs } from "@theyockaman/ui";
-import { useEffect, useMemo, useState } from "react";
+import { Badge, Button, Card, DescriptionList, Modal, Stack, type TabItem, Tabs, useMediaQuery } from "@theyockaman/ui";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type Run, type Script, type ScriptIn, ScriptsClient, languageLabel, running } from "../api/scripts-api.js";
 import { useCommand } from "../shell/commands.js";
 import { useConfirm } from "../shell/confirm.js";
 import { href } from "../shell/router.js";
 import { useSession } from "../shell/session.js";
-import { ServerTable } from "../shell/table.js";
+import { type Column, ServerTable } from "../shell/table.js";
 import { toast } from "../shell/toast.js";
 import { Ago, CodeArea, LoadError, Loading, Page, TwoLines, when } from "../shell/ui.js";
 import { later } from "../shell/undo.js";
@@ -21,11 +25,14 @@ import { HistoryTable } from "./History.js";
 import { RunOutput, RunResult, RunTime } from "./RunOutput.js";
 import { ScriptForm } from "./ScriptForm.js";
 import { downloadText, fileNameOf } from "./script-file.js";
-import { Source, refreshEvery, scheduleWords } from "./Scripts.js";
+import { Outcome, Source, refreshEvery, scheduleWords } from "./Scripts.js";
 import { VariablesTab, unsaved } from "./Variables.js";
 import { type Variable, variablesSummary } from "./env-text.js";
 
 const TRIGGERS: Record<string, string> = { manual: "Run by hand", schedule: "On schedule", imported: "Imported" };
+
+/** Wide and tall enough for the runs and the picked run's output side by side, with nothing to scroll. */
+const SIDE_BY_SIDE = "(min-width: 1200px) and (min-height: 560px)";
 
 export function ScriptPage({ id }: { id: string }) {
   const { api } = useSession();
@@ -51,6 +58,11 @@ function Loaded(props: { scripts: ScriptsClient; script: Script; languages: Awai
   const [saves, setSaves] = useState(0); // counts up to load the history again
   const [tab, setTab] = useState("runs");
   const [draft, setDraft] = useState<Variable[] | null>(null); // variables being changed
+  const wide = useMediaQuery(SIDE_BY_SIDE, false);
+  const [shownRuns, setShownRuns] = useState<Run[]>([]); // the runs on the table's page, side by side only
+  const [picked, setPicked] = useState<number | null>(null); // the run whose output shows beside them; null: the newest
+  const seen = useRef(new Map<number, Run>()); // runs seen on any page, so a picked one stays after paging away
+  useEffect(() => void (started !== null && setPicked(started)), [started]);
   usePolling(refresh, 20_000); // its next run
   useEffect(() => setDraft((old) => (unsaved(script, old) ? old : null)), [script.env]); // saved: show what is stored
 
@@ -98,32 +110,55 @@ function Loaded(props: { scripts: ScriptsClient; script: Script; languages: Awai
   }
 
   const fileName = fileNameOf(script, languages);
+  const showRuns = (rows: Run[]): void => {
+    for (const run of rows) seen.current.set(run.id, run);
+    setShownRuns(rows);
+  };
+  const shown = picked === null ? shownRuns[0] ?? null : shownRuns.find((r) => r.id === picked) ?? seen.current.get(picked) ?? null;
+  const startedCol: Column<Run> = { key: "started_at", label: "Started", sortable: true, cell: (r) => <TwoLines top={<Ago at={r.started_at} />} bottom={wide ? TRIGGERS[r.trigger] ?? r.trigger : when(r.started_at)} /> };
+  const result: Column<Run> = { key: "outcome", label: "Result", cell: (r) => <RunResult run={r} /> };
+  const took: Column<Run> = { key: "duration", label: "Took", cell: (r) => <RunTime run={r} /> };
+  const how: Column<Run> = { key: "trigger", label: "How", cell: (r) => TRIGGERS[r.trigger] ?? r.trigger };
+  const runsTable = (
+    <ServerTable<Run>
+      caption="Runs"
+      columns={wide ? [startedCol, result, took] : [startedCol, result, took, how]}
+      load={(query) => scripts.runs(script.id, query)}
+      rowKey={(r) => r.id}
+      sort="-started_at"
+      filterLabel="Filter runs"
+      tools={<Button size="sm" leftIcon="refresh" onClick={() => setRuns((n) => n + 1)}>Refresh runs</Button>}
+      empty="It hasn't run yet."
+      reloadKey={runs}
+      refreshEvery={(rows) => refreshEvery(rows.some(running))}
+      expandLabel="Output"
+      {...(wide
+        ? { fitRows: true, selected: shown?.id ?? null, onSelect: (r: Run) => setPicked(r.id), onRows: showRuns }
+        : { openKey: started, expand: (r: Run) => <RunOutput run={r} /> })}
+    />
+  );
   const tabs: TabItem[] = [
     {
       id: "runs",
       label: "Runs",
-      content: (
-        <ServerTable<Run>
-          caption="Runs"
-          columns={[
-            { key: "started_at", label: "Started", sortable: true, cell: (r) => <TwoLines top={<Ago at={r.started_at} />} bottom={when(r.started_at)} /> },
-            { key: "outcome", label: "Result", cell: (r) => <RunResult run={r} /> },
-            { key: "duration", label: "Took", cell: (r) => <RunTime run={r} /> },
-            { key: "trigger", label: "How", cell: (r) => TRIGGERS[r.trigger] ?? r.trigger },
-          ]}
-          load={(query) => scripts.runs(script.id, query)}
-          rowKey={(r) => r.id}
-          sort="-started_at"
-          filterLabel="Filter runs"
-          tools={<Button size="sm" leftIcon="refresh" onClick={() => setRuns((n) => n + 1)}>Refresh runs</Button>}
-          empty="It hasn't run yet."
-          reloadKey={runs}
-          refreshEvery={(rows) => refreshEvery(rows.some(running))}
-          openKey={started}
-          expandLabel="Output"
-          expand={(r) => <RunOutput run={r} />}
-        />
-      ),
+      content: wide ? (
+        <section className="app-runs" aria-label="Runs and output">
+          {runsTable}
+          <div className="app-run-pane">
+            {shown ? (
+              <>
+                <div className="app-run-head">
+                  <Outcome run={shown} />
+                  <span>{when(shown.started_at)}</span>
+                  <span>{TRIGGERS[shown.trigger] ?? shown.trigger}</span>
+                  <span><RunTime run={shown} /></span>
+                </div>
+                <RunOutput key={shown.id} run={shown} fill />
+              </>
+            ) : <span className="app-muted">{shownRuns.length ? "Pick a run to see its output." : "Its output shows here once it runs."}</span>}
+          </div>
+        </section>
+      ) : <section aria-label="Runs and output">{runsTable}</section>,
     },
     ...(script.code ? [{
       id: "code",
@@ -141,10 +176,12 @@ function Loaded(props: { scripts: ScriptsClient; script: Script; languages: Awai
     { id: "variables", label: "Variables", content: <VariablesTab script={script} admin={admin} draft={draft} onDraft={setDraft} onSave={saveVariables} /> },
     { id: "history", label: "History", content: <HistoryTable caption="History" load={(query) => scripts.history(script.id, query)} reloadKey={saves} /> },
   ];
+  const current = tabs.some((t) => t.id === tab) ? tab : "runs";
   return (
     <Page
       title={script.name}
       back={props.back}
+      fill={wide && current === "runs"}
       badges={!script.schedule ? null : script.enabled ? <Badge variant="success">Scheduled</Badge> : <Badge variant="warning">Paused</Badge>}
       actions={admin ? (
         <>
@@ -169,7 +206,7 @@ function Loaded(props: { scripts: ScriptsClient; script: Script; languages: Awai
           ]}
         />
       </Card>
-      <Tabs items={tabs} value={tabs.some((t) => t.id === tab) ? tab : "runs"} onChange={setTab} transition="none" />
+      <Tabs className="app-fill-tabs" items={tabs} value={current} onChange={setTab} transition="none" />
     </Page>
   );
 }

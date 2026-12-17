@@ -178,4 +178,26 @@ describe("ServerTable", () => {
     await table.update({ openKey: 2 });
     expect(screen.getByText("All about apple")).toBeTruthy();
   });
+
+  it("with onSelect, picks a row instead of opening it, and tells onRows what it shows", async () => {
+    const picked: string[] = [];
+    const shown: string[][] = [];
+    const table = await show(api().load, {
+      expand: (f) => `All about ${f.name}`,
+      expandLabel: "More",
+      selected: null,
+      onSelect: (f) => picked.push(f.name),
+      onRows: (rows) => shown.push(rows.map((f) => f.name)),
+    });
+    expect(shown).toEqual([["apple", "date", "fig"]]);
+    const more = within(screen.getByRole("table")).getAllByRole("button", { name: "More" });
+    fireEvent.click(more[1]!);
+    expect(picked).toEqual(["date"]);
+    expect(screen.queryByText(/^All about/)).toBeNull(); // shown beside the table by its owner, not under the row
+    fireEvent.click(screen.getByText("fig")); // the row itself picks it too
+    expect(picked).toEqual(["date", "fig"]);
+    await table.update({ selected: 4 });
+    expect(more[1]!.getAttribute("aria-pressed")).toBe("true");
+    expect(more[0]!.getAttribute("aria-pressed")).toBe("false");
+  });
 });
