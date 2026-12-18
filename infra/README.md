@@ -4,7 +4,7 @@ The Docker image and the Compose stack for the web UI and the API.
 
 | File | What |
 | --- | --- |
-| [Dockerfile](Dockerfile) | Multi-stage build. `web-build` builds `apps/web/dist`. `api` (the default target) runs `script-runner-api` on :8099 and serves that UI at `/`. `web-dev` runs the Vite dev server on :5180. |
+| [Dockerfile](Dockerfile) | Multi-stage build. `web-build` builds `apps/web/dist`. `api` (the default target) runs `script-runner-api` on :8099 and serves that UI at `/`; it also has what scripts run on (Python, Node, PowerShell, Ruby, PHP, Perl, git, and Claude Code at a fixed version). `web-dev` runs the Vite dev server on :5180. |
 | [compose.yaml](compose.yaml) | `api` and `worker` (background jobs: notification delivery, the daily backup) always run. `web` (Vite with hot reload) runs only with `--profile dev`, and `db` (Postgres 17) only with `--profile postgres`. |
 | [../.dockerignore](../.dockerignore) | Keeps `.venv`, `node_modules`, `var/`, secrets, tests and the unshipped apps out of the build. |
 

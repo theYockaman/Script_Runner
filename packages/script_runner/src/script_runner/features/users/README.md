@@ -52,7 +52,7 @@ web UI. The web UI's `ACCESS` in `apps/web/src/shell/router.ts` only decides wha
 
 - **Roles:** `admin` (everything, plus `/api/users`) and `staff` (everything else). The last active admin can't be
   demoted or deactivated.
-- **Passwords:** 12 to 256 characters.
+- **Passwords:** 8 to 256 characters.
 - **Lockout:** `[auth] lockout_attempts` (5) wrong passwords for one username within `lockout_minutes` (15) lock that
   username for that long, even with the right password. A wrong username, a wrong password, an inactive user and a
   locked one all get the same `401`. An admin setting the password lifts it.

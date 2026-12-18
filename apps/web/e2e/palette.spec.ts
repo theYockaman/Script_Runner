@@ -39,7 +39,7 @@ test("? shows the shortcuts; shortcuts never fire while typing; n starts a scrip
   await expect(help).toHaveCount(0);
 
   await page.keyboard.press("n"); // the page's own shortcut
-  const title = page.getByLabel("Name", { exact: true });
+  const title = page.getByRole("textbox", { name: "Name", exact: true });
   await expect(title).toBeFocused();
   await expect(title).toHaveValue(""); // the n wasn't typed
   await page.keyboard.type("n? fine");
@@ -47,7 +47,7 @@ test("? shows the shortcuts; shortcuts never fire while typing; n starts a scrip
   await expect(help).toHaveCount(0);
 
   await page.keyboard.press("Escape");
-  await title.blur();
+  await expect(title).toHaveCount(0); // the form is a dialog: Escape closes it
   await page.keyboard.press("ControlOrMeta+k");
   await page.keyboard.type("new script");
   await page.keyboard.press("Enter"); // the palette runs the page's action too

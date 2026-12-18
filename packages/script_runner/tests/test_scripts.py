@@ -108,6 +108,21 @@ async def test_service_add_update_delete_and_audit(session: Session) -> None:
     assert entries[0].changes["env_names"]["new"] == ["TOKEN"]
 
 
+async def test_changing_only_a_variables_value_is_saved(session: Session) -> None:
+    """The names stay the same, so the audit log says which changed, without either value."""
+    scripts = ScriptsService(session)
+    added = scripts.add(ScriptIn(name="x", command="echo", env="TOKEN=\nREPOS=*"))
+    scripts.update(added.id, ScriptChange(env="TOKEN=secret-value\nREPOS=*"))
+    session.expire_all()
+    assert scripts.get(added.id).env == "TOKEN=secret-value\nREPOS=*"  # type: ignore[union-attr]
+    scripts.update(added.id, ScriptChange(env="# a note\nTOKEN=secret-value\nREPOS=*"))  # saved, nothing to record
+    session.expire_all()
+    assert scripts.get(added.id).env.startswith("# a note")  # type: ignore[union-attr]
+    entries = session.scalars(select(AuditRow).where(AuditRow.entity == "script")).all()
+    assert [e.action for e in entries] == ["added", "changed"]
+    assert entries[1].changes == {"env_changed": {"old": None, "new": ["TOKEN"]}}
+
+
 async def test_inline_bash_runs_with_env_and_cleans_up(app: App, session: Session) -> None:
     """Inline code runs in the scripts folder with the script's variables; its temp file is removed."""
     if shutil.which("bash") is None:

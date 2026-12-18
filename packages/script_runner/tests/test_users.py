@@ -44,10 +44,11 @@ def test_create_checks_names_and_passwords(users: UsersService) -> None:
     alice = users.create("Alice", PASSWORD, "admin")
     assert (alice.username, alice.role, alice.active) == ("alice", "admin", True)
     assert users.by_username("ALICE") == alice
-    for name, password in (("alice", PASSWORD), ("a", PASSWORD), ("has space", PASSWORD), ("bob", "too short")):
+    for name, password in (("alice", PASSWORD), ("a", PASSWORD), ("has space", PASSWORD), ("bob", "7 chars")):
         with pytest.raises(ValueError):
             users.create(name, password)
     assert users.count() == 1
+    assert users.create("carol", "8 chars!").username == "carol"
 
 
 def test_sign_in_and_the_lockout_rule(users: UsersService) -> None:
@@ -176,7 +177,7 @@ def test_cli_users(cfg: AppConfig, monkeypatch: pytest.MonkeyPatch, capsys: pyte
 
     assert run("users", "create-admin", "Alice", "--password-stdin", stdin=PASSWORD + "\n") == 0
     assert run("users", "create", "bob", "--password-stdin", stdin="short\n") == 1
-    assert "12 to 256" in capsys.readouterr().out
+    assert "8 to 256" in capsys.readouterr().out
     assert run("users", "create", "bob", "--password-stdin", stdin=PASSWORD + "\n") == 0
     assert run("users", "deactivate", "alice") == 1
     assert "last active admin" in capsys.readouterr().out

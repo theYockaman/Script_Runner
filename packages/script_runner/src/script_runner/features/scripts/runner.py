@@ -1,4 +1,5 @@
-"""Running a script: decide the command, start it in a thread, and record its exit code and output on its run.
+"""Running a script: decide the command, start it in a thread, and record its output on its run as it
+goes, then its exit code.
 
 The API (Run now) and the worker (schedules) both call :func:`launch`. Each run gets its own database session, so
 a run never shares one with the request or job that started it.
@@ -15,7 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from script_runner.core.db import utc_now
@@ -29,6 +31,7 @@ from script_runner.features.scripts.languages import (
     normalize_newlines,
     parse_env_text,
 )
+from script_runner.features.scripts.live import run_live
 from script_runner.features.scripts.models import RunRow, ScriptRow
 from script_runner.features.users.models import UserRow
 
@@ -148,6 +151,17 @@ def install_module(cfg: AppConfig, module: str) -> tuple[bool, str]:
     return result.returncode == 0, result.stderr
 
 
+def show_output(app: App, run_id: int, stdout: str, stderr: str) -> None:
+    """Save what a run has printed so far. Best effort: a busy database must not stop the script."""
+    try:
+        with app.session() as session:
+            session.execute(update(RunRow).where(RunRow.id == run_id, RunRow.finished_at.is_(None))
+                            .values(stdout=stdout, stderr=stderr))
+            session.commit()
+    except SQLAlchemyError as exc:
+        log.warning("scripts.show_output", run=run_id, error=type(exc).__name__)
+
+
 def execute(app: App, script: ScriptRow, run_id: int) -> None:
     """Run ``script`` for run ``run_id`` and record the result. Python scripts that fail on a missing module get
     it installed and one retry, when ``scripts.auto_install_python_modules`` is on."""
@@ -162,19 +176,20 @@ def execute(app: App, script: ScriptRow, run_id: int) -> None:
             env = script_env(cfg, script, resolved.lang)
             for attempt in range(2):
                 try:
-                    result = subprocess.run(resolved.args, shell=resolved.shell, capture_output=True, text=True,
-                                            cwd=resolved.cwd, env=env, check=False)
+                    exit_code, stdout, stderr = run_live(
+                        resolved.args or "", shell=resolved.shell, cwd=resolved.cwd, env=env,
+                        show=lambda out, err: show_output(app, run_id, out, err))
                 except FileNotFoundError as exc:
                     exit_code, stdout, stderr = 127, "", f"Interpreter or command not found: {exc}"
                     break
                 except PermissionError as exc:
                     exit_code, stdout, stderr = 126, "", f"Permission denied: {exc}"
                     break
-                exit_code, stdout, stderr = result.returncode, result.stdout, result.stderr
                 module = MISSING_MODULE.search(stderr or "")
                 if (exit_code == 0 or attempt == 1 or resolved.lang != "python" or module is None
                         or not cfg.scripts.auto_install_python_modules):
                     break
+                show_output(app, run_id, "", f"[script-runner] Installing {module.group(1)}, then trying again...")
                 worked, pip_error = install_module(cfg, module.group(1))
                 log.info("scripts.auto_install", module=module.group(1), worked=worked)
                 if not worked:

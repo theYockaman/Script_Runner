@@ -211,8 +211,8 @@ export function fakeServer(options: FakeOptions = {}): FakeServer {
     if (runNow) {
       const found = server.scripts.find((x) => x.id === Number(runNow[1]));
       if (!found) return json(404, { detail: "Script not found" });
-      // The fake runs at once: a command containing "exit 1" fails, anything else prints "ran".
-      const failed = found.command.includes("exit 1");
+      // The fake runs at once: code or a command containing "exit 1" fails, anything else prints "ran".
+      const failed = (found.code ?? found.command).includes("exit 1");
       const before = server.runs.filter((r) => r.script_id === found.id).at(-1);
       const run: Run = { id: server.runs.length + 1, script_id: found.id, trigger: "manual", started_at: created_at, finished_at: "2026-12-09T12:00:02Z", exit_code: failed ? 1 : 0, stdout: failed ? "" : "ran\n", stderr: failed ? "boom" : "" };
       server.runs.push(run);
@@ -278,6 +278,7 @@ export function fakeServer(options: FakeOptions = {}): FakeServer {
         for (const key of ["name", "command", "code", "language", "schedule", "enabled"] as const) {
           if (next[key] !== found[key]) changes[key] = { old: found[key], new: next[key] };
         }
+        if (next.env !== found.env) changes.env_changed = { old: null, new: ["…"] };
         if (Object.keys(changes).length) audited("changed", next, changes);
         server.scripts[index] = next;
         return json(200, next);

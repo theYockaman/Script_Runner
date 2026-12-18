@@ -10,6 +10,19 @@ Layers only import to the right: `apps -> script_runner -> utilities-kit`. The a
 [scripts](packages/script_runner/src/script_runner/features/scripts/README.md); accounts, the audit log, notifications
 and backups come from the template.
 
+## Screenshots
+
+| Home | Scripts |
+| --- | --- |
+| [![Home: script counts, failed runs and what runs next](docs/screenshots/home.png)](docs/screenshots/home.png) | [![Scripts: each script's schedule, last result and a Run button](docs/screenshots/scripts.png)](docs/screenshots/scripts.png) |
+| **A run in progress** | **New script from an uploaded file** |
+| [![A run with its progress bar and live output](docs/screenshots/run-live.png)](docs/screenshots/run-live.png) | [![The New script dialog with an uploaded Python file and a weekday schedule](docs/screenshots/new-script.png)](docs/screenshots/new-script.png) |
+| **Schedules** | **Run output** |
+| [![The Edit script dialog with a weekly schedule](docs/screenshots/edit-schedule.png)](docs/screenshots/edit-schedule.png) | [![The Runs tab with a finished run's output](docs/screenshots/run-output.png)](docs/screenshots/run-output.png) |
+
+[docs/screenshots/](docs/screenshots/README.md) has the rest (a failed run, the Code and History tabs, Settings, dark
+theme) and how to take them again. They use made-up sample scripts only.
+
 ## Folder contents
 
 - [.claude/](.claude/bots/README.md) - Project bots shared by Claude and Codex, plus Claude Code's card-worker agent and `/work-card` skill. [AGENTS.md](AGENTS.md) has the rules for both.
@@ -20,6 +33,7 @@ and backups come from the template.
 - [apps/](apps/README.md) - Thin entry points: `api` (FastAPI on :8099), `worker` (scheduled scripts and other background jobs), `cli` (terminal client), `web` (browser UI).
 - [configs/](configs/README.md) - TOML settings profiles (`base`, `dev`, `prod`, and a private `local`).
 - [content/](content/README.md) - Data, not code: the worker's schedules, and `scripts/`, the default scripts folder.
+- [docs/screenshots/](docs/screenshots/README.md) - Pictures of the web UI, and how to take them again.
 - [infra/](infra/README.md) - The Docker image and the Compose stack, and how to run it on a Mac for your tailnet.
 - [install.sh](install.sh), [update.sh](update.sh), [compose.sh](compose.sh) - Install the app in Docker, install a
   new version (backup and migrations first), and run any other Docker Compose command from any folder.

@@ -31,7 +31,7 @@ log = get_logger("users")
 
 Role = Literal["admin", "staff"]
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{1,31}$")
-MIN_PASSWORD = 12
+MIN_PASSWORD = 8
 MAX_PASSWORD = 256
 AUDITED = ("username", "role", "active")
 

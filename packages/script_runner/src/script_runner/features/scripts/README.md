@@ -46,6 +46,20 @@ Exit codes the app sets itself: `127` the interpreter or command isn't installed
 script can't start (no such file, a command that doesn't parse), `-1` the app failed while running it (the error is
 in the run's errors).
 
+## Output and progress
+
+What a script prints is saved on its run about once a second while it runs (the last 100,000 characters of each
+stream), and whole when it ends. So the web UI and `GET /api/scripts/{id}/runs` show it as it goes. Python runs
+unbuffered; Ruby, Perl and others may hold output back until they flush it.
+
+A script can say how far along it is by printing a line on its standard output, and again as it goes. The last one
+counts, and the web UI draws it as a progress bar and leaves these lines out of the output:
+
+```
+[progress] 3/10 Copying files
+[progress] 45%
+```
+
 ## Schedules
 
 Five-field cron (`minute hour day month weekday`, or `@daily` and friends), read in the app's `timezone` setting
@@ -97,6 +111,7 @@ at the old `scripts/` folder so file paths still resolve.
   `check_source` (command or inline code, and the language rules).
 - [runner.py](runner.py) - Deciding how to run a script, running it in a thread, recording the run, the Python
   retry, and the failure notification.
+- [live.py](live.py) - `run_live`: run a process and hand over its output while it runs.
 - [service.py](service.py) - `ScriptsService`: add, edit, delete (audited), pages of scripts and runs, which are due.
 - [routes.py](routes.py) - The API above.
 - [jobs.py](jobs.py) - `scripts.run_due`, the worker's schedule check.

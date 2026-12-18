@@ -1,6 +1,6 @@
 # web
 
-`@script-runner/web`: the browser UI. Plain TypeScript (no framework) built by Vite on Node.js 20+. In development Vite serves
+`@script-runner/web`: the browser UI. React and [`@theyockaman/ui`](https://github.com/theYockaman/ui-kit) built by Vite on Node.js 20+. In development Vite serves
 it on :5180 and proxies `/api`, `/health` and `/livez` to the API, so there is one origin and no CORS. Once built,
 `script-runner-api` serves `dist/` at `/` (restart the API after building).
 
@@ -39,36 +39,40 @@ saves an API address in the browser; `VITE_SCRIPT_RUNNER_API_URL` sets the build
 
 ## Look and feel
 
-The UI follows ui-kit's [design principles](https://github.com/theYockaman/ui-kit/blob/main/docs/design-principles.md):
-quiet surfaces with one accent, navigation that never moves, one primary button per screen, a visible focus ring for
-the keyboard, and plain words. Colours, radius and fonts come from the `@theyockaman/ui` tokens vendored in
-[vendor/](vendor/README.md); use the variables in [src/styles.css](src/styles.css), never raw colours. To brand an app,
-override `--yk-color-primary` (with `-hover`, `-primary-text` and `-focus`, for light and dark) after the import there,
-and keep text on the accent at 4.5:1 or more. Light and dark follow the device unless someone picks one on Settings
-([src/shell/theme.ts](src/shell/theme.ts)); check every page in both. This UI stays framework-free. An app that chooses React instead uses the
-kit's components directly: [`@theyockaman/ui`](https://github.com/theYockaman/ui-kit).
+Every page is built from `@theyockaman/ui` components, vendored in [vendor/](vendor/README.md), and follows ui-kit's
+[design principles](https://github.com/theYockaman/ui-kit/blob/main/docs/design-principles.md): quiet surfaces with one
+accent, navigation that never moves (a page you may not open is dimmed, not hidden), one primary button per screen, a
+visible focus ring, and plain words. [src/styles.css](src/styles.css) holds only what the kit lacks; use its `--yk-*`
+variables there, never raw colours. Light and dark follow the device unless someone picks one on Settings
+([src/shell/theme.ts](src/shell/theme.ts)); check every page in both, and at phone width.
+
+A few pieces are the app's own, because the kit's version does less: `ServerTable` (the kit's `DataTable` sorts and
+filters only the rows it has), toasts that say when they close (Undo needs it), a confirm that starts on Cancel,
+the palette's focus, and code blocks that follow a dark device.
 
 ## Add a page
 
-1. Add its pattern to `ROUTES` in [src/shell/router.ts](src/shell/router.ts) (and to `NAV` for a header link).
-2. Write `src/views/<name>.ts` exporting a `View` ([src/views/view.ts](src/views/view.ts)).
-3. Map the route to the view in `VIEWS` in [src/main.ts](src/main.ts). The build fails until you do.
+1. Add its pattern to `ROUTES` in [src/shell/router.ts](src/shell/router.ts), who may see it to `ACCESS`, and where it
+   is listed to `NAV`.
+2. Write `src/views/<Name>.tsx` exporting a component that returns `<Page title="...">` ([src/shell/ui.tsx](src/shell/ui.tsx)).
+   It gets the API, the user and the route from `useSession()`, and loads with `useLoad`.
+3. Map the route to it in `PAGES` in [src/shell/App.tsx](src/shell/App.tsx). The build fails until you do.
 4. If it calls a new feature, add a typed client in `src/api/<feature>-api.ts`.
-5. For a list that can grow, use `createTable` from [src/shell/table.ts](src/shell/table.ts) with a `page()` method on
+5. For a list that can grow, use `ServerTable` from [src/shell/table.tsx](src/shell/table.tsx) with a `page()` method on
    the client, and page it on the server with `paginate` (`packages/script_runner/src/script_runner/core/paging.py`), as scripts do.
-6. Offer the page's main action in the command palette with `ctx.command("Add thing", run, "a")` (the key is
+6. Offer the page's main action in the command palette with `useCommand("Add thing", run, "a")` (the key is
    optional). Pages in `NAV` are in the palette already.
 
 ## Folder contents
 
-- [index.html](index.html) - The page Vite builds from; runs `public/theme.js`, then loads `src/main.ts`.
+- [index.html](index.html) - The page Vite builds from; runs `public/theme.js`, then loads `src/main.tsx`.
 - [public/](public/) - Copied into the build as is. `theme.js` applies the saved theme in `<head>`, before the first
   paint, so a dark choice never flashes light (it repeats `src/shell/theme.ts`; `tests/theme.test.ts` keeps them
   the same). `logo.svg`, `favicon.ico` and `apple-touch-icon.png` are Script Runner's icons, from the old app.
-- [vendor/](vendor/README.md) - The `@theyockaman/ui` design tokens (CSS variables), and how to update them.
+- [vendor/](vendor/README.md) - `@theyockaman/ui`, packed, and how to update it.
 - [src/](src/README.md) - Entry point, shell, API clients and views.
-- [tests/](tests/) - Vitest on happy-dom: the router, the API client, the table, and the views through the shell
-  against an in-memory fake API (`fake-api.ts`).
+- [tests/](tests/) - Vitest on happy-dom: the router, the API client, the table, toasts and Undo, and the pages through
+  `App` against an in-memory fake API (`fake-api.ts`).
 - [e2e/](e2e/) - Playwright specs against the real API, their shared fixtures, and their own `tsconfig.json`.
 - [playwright.config.ts](playwright.config.ts) - Starts the throwaway API for the end-to-end tests; Chromium only.
 - [vite.config.ts](vite.config.ts) - Dev server port and proxy, build output, test environment.

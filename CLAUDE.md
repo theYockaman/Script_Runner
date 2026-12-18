@@ -29,12 +29,12 @@ end to end.
 | A secret | `configs/local/script_runner.toml` or a `SCRIPT_RUNNER_*` variable, never a tracked file | `configs/local/script_runner.example.toml` |
 | A wrapper for an outside service or program | `packages/script_runner/src/script_runner/integrations/` | [integrations/](packages/script_runner/src/script_runner/integrations/README.md) |
 | A helper that knows nothing about the app | `packages/utilities-kit/` (standard library only) | its existing modules |
-| A web page | `apps/web/src/views/<name>.ts`, its route in `ROUTES` and who may see it in `ACCESS`, mapped in `VIEWS` | [apps/web](apps/web/README.md#add-a-page) |
+| A web page | `apps/web/src/views/<Name>.tsx` (React + `@theyockaman/ui`), its route in `ROUTES` and who may see it in `ACCESS`, mapped in `PAGES` | [apps/web](apps/web/README.md#add-a-page) |
 | A web client for a feature | `apps/web/src/api/<feature>-api.ts` | `scripts-api.ts` |
-| A keyboard shortcut or palette action | `ctx.command(label, run, keys?)` in the view; global ones in `shell/app.ts` | `views/scripts.ts` ("New script", `n`) |
-| Asking before a destructive action, or telling the user it worked | `confirmDialog`, then `later(...)` for Undo; `toast(...)` for results | `views/script.ts`, `shell/undo.ts` |
+| A keyboard shortcut or palette action | `useCommand(label, run, key?)` in the page; global ones in `shell/App.tsx` | `views/Scripts.tsx` ("New script", `n`) |
+| Asking before a destructive action, or telling the user it worked | `useConfirm()`, then `later(...)` for Undo; `toast(...)` for results | `views/Script.tsx`, `shell/undo.ts` |
 | Recording who changed something | `record(...)` in the service before it commits; the service takes an `Actor` (`CURRENT_ACTOR` in routes) | `scripts/service.py`, [audit/](packages/script_runner/src/script_runner/features/audit/README.md) |
-| A list that can grow | `paginate` from `core/paging.py` in the service, `PAGE_QUERY` in the route, `createTable` in the view | `scripts/service.py`, `views/scripts.ts` |
+| A list that can grow | `paginate` from `core/paging.py` in the service, `PAGE_QUERY` in the route, `ServerTable` in the page | `scripts/service.py`, `views/Scripts.tsx` |
 | A terminal command for users | `apps/cli` (talks to the API over HTTP) | `script-runner-cli scripts` |
 | An admin command | `packages/script_runner/src/script_runner/core/cli.py` (`script_runner validate`, `config`, `paths`, `import-legacy`) | `validate` |
 | A repository chore | A bot in `.claude/bots/` (check the list first) | [.claude/bots/](.claude/bots/README.md#add-a-bot) |
@@ -49,8 +49,8 @@ New features need no registration: `features/__init__.py` finds every folder. Ap
 - Imports go only to the right: `apps -> script_runner -> utilities-kit`. utilities-kit never imports script_runner.
 - Every Python function and class has a docstring and annotated parameters. Python lines stay within 100
   characters (ruff).
-- Views never call `fetch`; they use a typed client from `src/api/`. Build elements with `h()`, which never parses
-  HTML. Don't use `innerHTML` with data.
+- Views never call `fetch`; they use a typed client from `src/api/`. Build pages from `@theyockaman/ui` components.
+  Don't use `innerHTML` or `dangerouslySetInnerHTML` with data.
 - Prefer the standard library and what's already installed. Ask before adding a dependency. When you do add one,
   add it in the package that needs it (`uv add` in that folder, `npm install` in that app) and commit the lock file.
   A new Node app also goes in `.github/dependabot.yml` (a test fails until it does).

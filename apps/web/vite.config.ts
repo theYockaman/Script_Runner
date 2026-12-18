@@ -17,9 +17,18 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
+    rollupOptions: {
+      // ui-kit marks its components "use client" for Next.js; it means nothing in this single-page app.
+      onwarn(warning, warn) {
+        if (warning.code === "MODULE_LEVEL_DIRECTIVE") return;
+        warn(warning);
+      },
+    },
   },
   test: {
     environment: "happy-dom",
-    include: ["tests/**/*.test.ts"],
+    include: ["tests/**/*.test.{ts,tsx}"],
+    // ui-kit ships per-component CSS that Node can't import: let Vite transform it (ui-kit README).
+    server: { deps: { inline: [/@theyockaman\/ui/] } },
   },
 });

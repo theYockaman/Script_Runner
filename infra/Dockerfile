@@ -11,6 +11,8 @@
 FROM node:24-slim AS web-deps
 WORKDIR /web
 COPY apps/web/package.json apps/web/package-lock.json ./
+# ui-kit is vendored as a packed .tgz (apps/web/vendor/README.md); npm ci installs it from there.
+COPY apps/web/vendor ./vendor
 RUN --mount=type=cache,target=/root/.npm npm ci
 
 # Hot-reload dev server. Compose bind-mounts apps/web over /web; SCRIPT_RUNNER_API_URL points the proxy at the API.
@@ -32,11 +34,12 @@ FROM python:3.12-slim-bookworm AS api
 COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /bin/uv
 
 # Script interpreters: Ruby, PHP CLI and Perl from Debian; PowerShell 7 from Microsoft's Debian repository
-# (amd64 and arm64); Node 24 from the official image (no curl | bash), then tsx for TypeScript.
+# (amd64 and arm64); Node 24 from the official image (no curl | bash), then tsx for TypeScript. Git and Claude Code
+# are for scripts that work on repositories; Claude Code needs a token in the script's own variables to do anything.
 ENV DEBIAN_FRONTEND=noninteractive \
     POWERSHELL_TELEMETRY_OPTOUT=1 \
     DOTNET_CLI_TELEMETRY_OPTOUT=1
-RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates ruby php-cli perl \
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates git ruby php-cli perl \
     && . /etc/os-release \
     && curl -fsSL -o /tmp/pmc.deb "https://packages.microsoft.com/config/debian/${VERSION_ID}/packages-microsoft-prod.deb" \
     && dpkg -i /tmp/pmc.deb && rm /tmp/pmc.deb \
@@ -46,8 +49,8 @@ COPY --from=script-node /usr/local/bin/node /usr/local/bin/node
 COPY --from=script-node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
-    && npm install -g tsx && npm cache clean --force \
-    && node --version && tsx --version && ruby --version && php --version && perl --version | head -2 \
+    && npm install -g tsx @anthropic-ai/claude-code@2.1.347 && npm cache clean --force \
+    && node --version && tsx --version && git --version && claude --version && ruby --version && php --version && perl --version | head -2 \
     && pwsh -NoProfile -NonInteractive -Command '$PSVersionTable.PSVersion.ToString()'
 
 ENV UV_COMPILE_BYTECODE=1 \

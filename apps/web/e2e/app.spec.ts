@@ -17,17 +17,17 @@ test("Home shows the API's health", async ({ page }) => {
   await expect(page).toHaveTitle(/^Home · /);
   await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
   await expect(page.getByText("The API is healthy.")).toBeVisible();
-  await expect(page.locator(".field", { hasText: "Database" }).locator("dd")).toHaveText("ok");
+  await expect(page.getByText("Database: ok", { exact: true })).toBeVisible();
 });
 
-test("the header links move between pages and mark the current one", async ({ page }) => {
+test("the sidebar links move between pages and mark the current one", async ({ page }) => {
   await page.goto("/");
   const nav = page.getByRole("navigation");
   await nav.getByRole("link", { name: "Scripts" }).click();
   await expect(page).toHaveURL(/#\/scripts$/);
   await expect(page.getByRole("heading", { name: "Scripts" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Scripts" })).toHaveClass(/active/);
-  await expect(nav.getByRole("link", { name: "Home" })).not.toHaveClass(/active/);
+  await expect(nav.getByRole("link", { name: "Scripts" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
 });
 
 test("an unknown address shows the not-found page", async ({ page }) => {

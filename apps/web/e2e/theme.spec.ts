@@ -19,7 +19,7 @@ test("switching the theme changes it at once and survives a reload, before the a
   await expect(html(page)).not.toHaveAttribute("data-theme");
   expect(await brightness(page)).toBeGreaterThan(200);
 
-  await page.getByRole("radio", { name: "Dark" }).check();
+  await page.getByText("Dark", { exact: true }).click();
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
   await expect.poll(() => brightness(page)).toBeLessThan(60);
 
