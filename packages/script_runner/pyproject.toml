@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "script-runner"
+version = "0.1.0"
+description = "ScriptRunner: core, features and integrations on top of utilities-kit"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "script-runner-utilities-kit>=0.1,<1",
+    "pydantic>=2.7,<3",
+    "fastapi>=0.165",  # Depends(scope=..., max_concurrency=...)
+    "sqlalchemy>=2.0,<3",
+    "alembic>=1.13,<2",
+    "psycopg[binary]>=3.3.9,<4",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-asyncio>=0.23", "httpx>=0.29.0,<1", "ruff>=0.8"]
+
+[project.scripts]
+script_runner = "script_runner.core.cli:main"
+
+# Loaded by pytest wherever script_runner is installed: --postgres runs any suite on a throwaway Postgres database.
+[project.entry-points.pytest11]
+script_runner = "script_runner.testing"
+
+[tool.uv.sources]
+script-runner-utilities-kit = { workspace = true }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# Alembic loads these by path, so they ship as data alongside the package.
+[tool.setuptools.package-data]
+script_runner = ["migrations/*.py", "migrations/*.mako", "migrations/versions/*.py"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

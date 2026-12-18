@@ -1,57 +1,102 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+# Install ScriptRunner in Docker on this computer. Safe to run again. From any folder:
+#   ./install.sh              the database is SQLite, in the script-runner-var volume
+#   ./install.sh --postgres   Postgres instead (first install only): puts a random password in infra/.env
+# It builds the image, makes the first admin (it asks for a name, the container asks for the password), starts
+# the API, web UI and worker, and waits until they answer. It never replaces infra/.env, a database or an admin.
+# Run on an app that's already installed, it backs the database up first. For a new version, use ./update.sh.
+set -e
+cd "$(dirname "$0")"
+cli() { ./compose.sh run --rm -T api python -m script_runner.core.cli "$@"; }
+# The last NAME= line of infra/.env, without quotes or Windows line endings; empty if there is none.
+env_value() { [ -f infra/.env ] && sed -n "s/^$1=//p" infra/.env | tail -n 1 | tr -d "\r\"'" || true; }
 
-ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
-VENV_DIR="$ROOT_DIR/.venv"
+postgres=0
+case "${1:-}" in
+  "") ;;
+  --postgres) postgres=1 ;;
+  *) echo "Unknown option: $1 (the only option is --postgres)" >&2; exit 1 ;;
+esac
 
-echo "Installing Script_Runner into: $ROOT_DIR"
+command -v docker >/dev/null 2>&1 || { echo "Docker isn't installed. Install Docker Desktop, open it, then run this again." >&2; exit 1; }
+docker compose version >/dev/null 2>&1 || { echo "This needs Docker Compose v2. Update Docker Desktop." >&2; exit 1; }
+docker info >/dev/null 2>&1 || { echo "Docker isn't running. Open Docker Desktop, wait for it to start, then run this again." >&2; exit 1; }
 
-# check python
-if command -v python3 >/dev/null 2>&1; then
-  PY=python3
-elif command -v python >/dev/null 2>&1; then
-  PY=python
+# As in Compose, a value set in the shell wins over infra/.env.
+url="${SCRIPT_RUNNER_DATABASE_URL-$(env_value SCRIPT_RUNNER_DATABASE_URL)}"
+case "$url" in
+  postgresql*)
+    if [ -z "${SCRIPT_RUNNER_DB_PASSWORD-$(env_value SCRIPT_RUNNER_DB_PASSWORD)}" ]; then
+      echo "SCRIPT_RUNNER_DATABASE_URL is a Postgres address, but SCRIPT_RUNNER_DB_PASSWORD isn't set. See infra/README.md, \"Postgres\"." >&2
+      exit 1
+    fi ;;
+esac
+
+echo "Building..."
+./compose.sh build
+
+# "database at None" means no tables yet: a new install, or one that stopped before making the database.
+state="$(cli db current)"
+case "$state" in *"database at None"*) fresh=1 ;; *) fresh=0 ;; esac
+
+if [ "$postgres" = 1 ]; then
+  case "$url" in
+    postgresql*) echo "Postgres is already set up." ;;
+    ?*) echo "SCRIPT_RUNNER_DATABASE_URL is already set to something else. See infra/README.md, \"Postgres\"." >&2; exit 1 ;;
+    *)
+      if [ "$fresh" = 0 ]; then
+        echo "This computer already has a ScriptRunner database on SQLite. Moving to Postgres would leave its data behind;" >&2
+        echo "see infra/README.md, \"Postgres\"." >&2
+        exit 1
+      fi
+      password="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
+      (
+        umask 077
+        if [ -s infra/.env ] && [ -n "$(tail -c1 infra/.env)" ]; then echo >> infra/.env; fi
+        echo "SCRIPT_RUNNER_DB_PASSWORD=$password" >> infra/.env
+        echo "SCRIPT_RUNNER_DATABASE_URL=postgresql+psycopg://script_runner:$password@db:5432/script_runner" >> infra/.env
+      )
+      chmod 600 infra/.env  # umask covers only a new file; an existing one may be readable by others
+      echo "Wrote a random Postgres password to infra/.env (only you can read the file)."
+      url=postgresql ;;
+  esac
+fi
+
+if [ "$fresh" = 0 ]; then
+  echo "There is a database already, so backing it up first..."
+  cli backup now --label pre-install
+fi
+
+if cli users list | grep -q ' admin$'; then
+  echo "An admin already exists."
 else
-  echo "Python is not installed or not on PATH. Please install Python 3.8+." >&2
-  exit 1
-fi
-
-echo "Using Python: $($PY --version)"
-
-# create venv
-if [ ! -d "$VENV_DIR" ]; then
-  echo "Creating virtual environment in $VENV_DIR"
-  $PY -m venv "$VENV_DIR"
-fi
-
-echo "Activating virtual environment and installing requirements"
-# shellcheck source=/dev/null
-source "$VENV_DIR/bin/activate"
-pip install --upgrade pip
-if [ -f requirements.txt ]; then
-  pip install -r requirements.txt
-else
-  echo "requirements.txt not found; skipping pip install"
-fi
-
-echo "Creating data and scripts folders"
-mkdir -p "$ROOT_DIR/data" "$ROOT_DIR/scripts"
-
-echo "Making scripts executable"
-if [ -d "$ROOT_DIR/scripts" ]; then
-  chmod +x "$ROOT_DIR/scripts"/* 2>/dev/null || true
-fi
-
-echo "Done. Quick start:" 
-echo "  source .venv/bin/activate"
-echo "  uvicorn app.main:app --reload --host 0.0.0.0 --port 8080"
-
-if command -v docker >/dev/null 2>&1; then
-  read -r -p "Docker detected. Do you want to build and bring up containers with docker compose? [y/N] " ans
-  if [[ "$ans" =~ ^[Yy]$ ]]; then
-    docker compose build
-    docker compose up -d
+  printf "Username for the first admin: "
+  read -r admin || true
+  if [ -z "$admin" ]; then
+    echo "No username given. Run this again and type one." >&2
+    exit 1
+  fi
+  echo "Now choose their password (at least 12 characters). It isn't shown as you type."
+  if ! ./compose.sh run --rm api python -m script_runner.core.cli users create-admin "$admin"; then
+    echo "No admin was made. Run this again to try once more." >&2
+    exit 1
   fi
 fi
 
-exit 0
+echo "Starting the API, the web UI and the worker (this can take half a minute)..."
+if ! ./compose.sh up -d --wait; then
+  echo "It didn't start. If the message above says a port is already in use, another copy is running there," >&2
+  echo "or set SCRIPT_RUNNER_API_PORT in infra/.env. Otherwise see what went wrong with: ./compose.sh logs --tail 50 api" >&2
+  exit 1
+fi
+
+port="${SCRIPT_RUNNER_API_PORT:-$(env_value SCRIPT_RUNNER_API_PORT)}"
+port="${port:-8099}"
+echo
+echo "Done. Open http://127.0.0.1:$port and sign in as the admin; add everyone else on the Users page."
+echo "It answers on this computer only. To use it from your other devices, see infra/README.md,"
+echo "\"Run it on a Mac for your tailnet\" (tailscale serve --bg http://127.0.0.1:$port)."
+if [ -z "${SCRIPT_RUNNER_NOTIFICATIONS__EMAIL__HOST-$(env_value SCRIPT_RUNNER_NOTIFICATIONS__EMAIL__HOST)}" ]; then
+  echo "Email notifications are off until you set them up: infra/README.md, \"Notifications\"."
+fi
+echo "To install a newer version later, get the new files and run ./update.sh."

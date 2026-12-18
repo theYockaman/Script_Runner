@@ -1,0 +1,7 @@
+# Shared non-secret defaults. Profiles, configs/local/script_runner.toml and SCRIPT_RUNNER_* override these.
+app_name = "ScriptRunner"
+api_host = "127.0.0.1"
+api_port = 8099
+cors_origins = []
+log_level = "INFO"
+timezone = "America/Chicago"

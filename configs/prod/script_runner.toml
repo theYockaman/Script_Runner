@@ -1,0 +1,2 @@
+# Production overrides. Pick it with SCRIPT_RUNNER_ENV=prod or env = "prod" in configs/local/script_runner.toml.
+log_level = "INFO"

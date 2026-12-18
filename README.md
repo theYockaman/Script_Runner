@@ -1,284 +1,95 @@
 # Script Runner
 
-A lightweight GUI-driven script runner that lets you add, edit, delete and run scripts either continuously or on a cron schedule. The project is intended to be run as a Docker image for easy deployment.
+Add scripts (a file or command, or inline code in Bash, Python, Node.js, TypeScript, PowerShell, Ruby, Perl or PHP),
+run them on a cron schedule or on demand, and keep every run's exit code and output. A web UI for people, an API and a
+terminal client for everything else. Runs in Docker on one machine, or straight from a checkout.
 
-**Core features**
-- **Add / Edit / Delete scripts:** CRUD operations for scripts and their metadata.
-- **Run on schedule or continuously:** Support for cron-style schedules and continuous/background runs.
-- **Execution isolation & logging:** Capture stdout/stderr per run and retain history.
-- **Dockerized:** Build and run as a container for production deployment.
+Built on [AppTemplate](https://github.com/theYockaman/AppTemplate) 0.2.0: a uv monorepo where a FastAPI API, a
+background worker and a terminal client share one app package, and a plain TypeScript web UI is served by the API.
+Layers only import to the right: `apps -> script_runner -> utilities-kit`. The app is one feature,
+[scripts](packages/script_runner/src/script_runner/features/scripts/README.md); accounts, the audit log, notifications
+and backups come from the template.
 
-**What this README covers**
-- Quick architecture and data model
-- Example `Dockerfile` and `docker-compose.yml` usage
-- API + UI examples for CRUD operations
-- Security, persistence, and recommended next steps
+## Folder contents
 
-**Architecture (suggested)**
-- Frontend: single-page app (React / Vue / Svelte) that calls the backend REST API.
-- Backend: small web service (Python Flask/FastAPI or Node Express) exposing REST endpoints to manage scripts and trigger runs.
-- Scheduler: internal scheduler (APScheduler for Python, node-cron for Node) or rely on host cron. The scheduler reads enabled scripts and triggers execution according to their schedule.
-- Executor: responsible for running commands, capturing logs, and returning status. Use a non-root user, limit resources, and optionally run in ephemeral containers for better isolation.
-- Persistence: SQLite for a single-node small install. Use Postgres/MySQL for production.
+- [.claude/](.claude/bots/README.md) - Project bots shared by Claude and Codex, plus Claude Code's card-worker agent and `/work-card` skill. [AGENTS.md](AGENTS.md) has the rules for both.
+- [.github/dependabot.yml](.github/dependabot.yml) - Weekly dependency update PRs for the uv workspace and every
+  Node app (minor and patch grouped). Check each one locally before merging (see Versions).
+- [.kanbn/](.kanbn/README.md) - The board: one card per piece of work, and the plan in [plan.md](.kanbn/plan.md).
+- [packages/](packages/README.md) - The layers: utilities-kit and script_runner.
+- [apps/](apps/README.md) - Thin entry points: `api` (FastAPI on :8099), `worker` (scheduled scripts and other background jobs), `cli` (terminal client), `web` (browser UI).
+- [configs/](configs/README.md) - TOML settings profiles (`base`, `dev`, `prod`, and a private `local`).
+- [content/](content/README.md) - Data, not code: the worker's schedules, and `scripts/`, the default scripts folder.
+- [infra/](infra/README.md) - The Docker image and the Compose stack, and how to run it on a Mac for your tailnet.
+- [install.sh](install.sh), [update.sh](update.sh), [compose.sh](compose.sh) - Install the app in Docker, install a
+  new version (backup and migrations first), and run any other Docker Compose command from any folder.
+  [install.ps1](install.ps1), [update.ps1](update.ps1) and [compose.ps1](compose.ps1) do the same on Windows.
+- [.gitattributes](.gitattributes) - Keeps the `.sh` scripts' LF line endings on Windows checkouts.
+- [scripts/](scripts/README.md) - The bot runner, repository checks, local setup and CI helpers (the repository's
+  own tooling; the scripts the app runs live in `content/scripts/`).
+- [var/](var/README.md) - Gitignored runtime output: database, logs, bot runs, end-to-end test roots.
 
-Data model (simple)
-- `script`:
-	- `id` (int)
-	- `name` (string)
-	- `command` (string) — shell command or script path
-	- `schedule` (string|null) — cron expression or null for continuous/manual runs
-	- `enabled` (bool)
-	- `env` (json/object) — optional environment variables for the run
-	- `last_run_at` (datetime)
-	- `created_at`, `updated_at`
+## Getting started
 
-Example REST endpoints (design)
-- `GET /api/scripts` — list scripts
-- `GET /api/scripts/:id` — get script
-- `POST /api/scripts` — create script (JSON payload)
-- `PUT /api/scripts/:id` — update script
-- `DELETE /api/scripts/:id` — delete script
-- `POST /api/scripts/:id/run` — trigger an immediate run
-- `GET /api/scripts/:id/logs` — fetch run logs/history
+From the repository root, with Python 3.11+, uv and Node.js 20+:
 
-API example (create a script)
-
-```
-curl -X POST http://localhost:8080/api/scripts \
-	-H "Content-Type: application/json" \
-	-d '{"name":"Nightly backup","command":"/app/scripts/backup.sh","schedule":"0 2 * * *","enabled":true}'
+```sh
+uv run --no-sync python scripts/dev/bootstrap.py --web   # uv sync, npm ci, local config
+npm --prefix apps/web run build
+uv run script-runner-api
 ```
 
-Trigger immediate run
+Make the first admin with `uv run script_runner users create-admin <you>`, then open [Script Runner](http://127.0.0.1:8099/) and
+sign in. Admins add everyone else on the **Users** page; staff can see scripts and their runs, admins change and run
+them. Schedules run in the worker: start it with `uv run python apps/worker/main.py` in a second terminal.
+[scripts/dev](scripts/dev/README.md) has the launchers with auto-reload. Scripts that name a file find it in
+`content/scripts/` unless `[scripts] folder` says otherwise.
 
-```
-curl -X POST http://localhost:8080/api/scripts/1/run
-```
+Coming from the old Script Runner (`docker-compose.yml` with a backend on :8005 and a frontend on :3015)? Copy its
+`data/data.db` somewhere, then `uv run script_runner import-legacy <that file>` (or the same through
+`./compose.sh run --rm api python -m script_runner.core.cli import-legacy /app/var/data.db` after copying it into the
+volume), and set `SCRIPT_RUNNER_SCRIPTS_DIR` to the old `scripts/` folder. Accounts no longer come from `.env`: make
+them with `create-admin` and the Users page.
 
-Minimal UI behavior
-- Dashboard listing scripts and their next run
-- Form to add/edit script (name, command, schedule, env, enabled)
-- Per-script run history and log viewer
-- Buttons for immediate run, enable/disable
+Or run the API, web UI and worker in Docker. [infra/](infra/README.md) has the details:
 
-Docker build & run (example)
-
-Example `Dockerfile` (backend + scheduler; adapt for chosen stack):
-
-```
-FROM python:3.11-slim
-WORKDIR /app
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
-COPY . /app
-USER 1000
-ENV PYTHONUNBUFFERED=1
-EXPOSE 8080
-CMD ["gunicorn", "app:app", "-b", "0.0.0.0:8080", "--workers", "2"]
+```sh
+SCRIPT_RUNNER_SCRIPTS_DIR=~/scripts ./install.sh   # scripts folder on the host (default: content/scripts)
+./install.sh                     # build, make the first admin, start: http://127.0.0.1:8099 (--postgres for Postgres)
+./update.sh                      # later, after getting new files: build, back up, migrate, restart
+./compose.sh ps                  # any other Compose command
+./compose.sh --profile dev up    # adds Vite hot reload on :5180
 ```
 
-Build image
+On Windows, use the PowerShell versions in the same way: `.\install.ps1`, `.\update.ps1`, `.\compose.ps1 ps`. If
+Windows says running scripts is disabled, run them as `powershell -ExecutionPolicy Bypass -File .\install.ps1`.
 
-```
-docker build -t script-runner:latest .
-```
+Run tests per package (`cd packages/script_runner && uv run pytest`) or all at once from the root:
+`uv run pytest packages apps scripts/tests`. Browser tests use Playwright: set up once with
+`uv run --no-sync python scripts/dev/bootstrap.py --e2e`, then run `npm --prefix apps/web run e2e` or
+`uv run python scripts/ci/check.py --e2e` ([apps/web](apps/web/README.md#end-to-end-tests) has the details).
+Everything CI checks: `uv run python scripts/ci/check.py`.
 
-Run container
+## Versions
 
-```
-docker run --rm -p 8080:8080 \
-	-v /path/to/scripts:/app/scripts \
-	-v /path/to/data:/app/data \
-	-e DATABASE_URL=sqlite:///app/data/data.db \
-	--name script-runner script-runner:latest
-```
+- [TEMPLATE_VERSION](TEMPLATE_VERSION) is the template's version, and [CHANGELOG.md](CHANGELOG.md) says what changed
+  in each one. A release is a `v<version>` tag on `main` with a GitHub release whose notes come from the changelog.
+- In an app made from the template, `TEMPLATE_VERSION` records the template version it started from. To catch up
+  with a newer template, run `python3 scripts/template_diff.py -o template.patch` in the app. It fetches the
+  template at that version and at the latest release, renames both to the app's name, and writes the difference as
+  a patch, leaving out what the app owns (`CHANGELOG.md`, `.kanbn/`, `TEMPLATE_VERSION`, the README's Status) and
+  anything the app removed. Apply it with `git apply --3way template.patch`, run the checks, then set
+  `TEMPLATE_VERSION` to the new version. The template's changelog says what each version changed.
+- The `0.1.0` in each `pyproject.toml` and `package.json` is the app's own version and starts at 0.1.0 in every
+  new app.
+- **Dependency updates:** Dependabot opens weekly PRs (Python minor and patch bumps in one, Node in another, majors
+  alone, at most 3 open each). There is no CI workflow, so check each locally before merging:
+  `gh pr checkout <number> && uv sync && uv run python scripts/ci/check.py --e2e`.
+- [MIT license](LICENSE). Apps copied from the template carry it too; replace it if an app needs other terms.
 
-Example `docker-compose.yml` (development)
+## Status
 
-```
-version: '3.8'
-services:
-	app:
-		image: script-runner:latest
-		build: .
-		ports:
-			- 8080:8080
-		volumes:
-			- ./scripts:/app/scripts
-			- ./data:/app/data
-		environment:
-			- DATABASE_URL=sqlite:///app/data/data.db
-```
-
-Scheduling notes
-- Use an internal scheduler (recommended) so the UI can show next run times and the scheduler honors the `enabled` flag.
-- For distributed/high-availability setups, use a persistent queue + worker pool (e.g., Redis + RQ/Celery) and a central schedule store.
-
-Security & sandboxing
-- Do not run commands as root. Use a dedicated, unprivileged user inside the container.
-- Limit command capabilities: prefer executing script files rather than arbitrary commands if possible.
-- For stronger isolation, run each script in a transient container (Docker-in-Docker or spawn `docker run --rm` with limited capabilities).
-- Enforce resource limits (CPU, memory) at container runtime or via cgroups.
-
-Persistence & logs
-- Store run history and logs in the database and rotate/expire old logs.
-- Expose log download or streaming endpoints to the UI.
-
-Developer notes / scaffold
-- Backend: implement REST API, scheduler, and executor. Use `APScheduler` (Python) or `node-cron` (Node) for schedule parsing and triggering.
-- Frontend: simple SPA to call the API and show run history & logs.
-- Tests: unit tests for scheduler triggers and executor behavior.
-
-Suggested minimal file layout
-
-- `Dockerfile` — example above
-- `requirements.txt` or `package.json` — deps
-- `app/` — backend code (API + scheduler + executor)
-- `frontend/` — SPA code
-- `scripts/` — example scripts to run
-- `data/` — SQLite DB and logs when running locally
-
-Next steps
-- Implement backend API and scheduler (see endpoints above).
-- Build the UI and wire up to the API.
-- Add example `Dockerfile` and `docker-compose.yml` to the repo.
-
-License
-- Add a project license file if you plan to publish.
-
----
-
-If you want, I can scaffold a minimal backend (FastAPI + APScheduler) and `Dockerfile` now and add them to the repo. Want me to create those files? 
-
-Script authoring & conventions
-------------------------------
-
-Where to place scripts
-- Place runnable scripts under a dedicated folder mounted into the container, e.g. `/app/scripts` in container and `./scripts` on the host.
-- Keep scripts small and single-purpose. Name them clearly (e.g., `backup-daily.sh`, `sync-db.py`).
-
-Script format
-- Include a shebang on top (e.g., `#!/usr/bin/env bash` or `#!/usr/bin/env python3`).
-- Ensure the script is executable (`chmod +x script.sh`) when mounted into the container.
-- Use explicit paths (or set `WORKDIR`) and avoid reliance on interactive prompts.
-- Exit with meaningful exit codes: `0` success, non-zero for failure.
-
-Environment and secrets
-- Prefer reading configuration and secrets from environment variables.
-- When creating the script via the UI/API, store non-sensitive environment variables with the script record. For secrets, use a secure secret store or bind a file into the container.
-
-Example bash script (`scripts/backup-daily.sh`)
-
-```
-#!/usr/bin/env bash
-set -euo pipefail
-echo "Starting backup at $(date --iso-8601=seconds)"
-# example: tar and move to mounted backup folder
-tar -czf /app/data/backups/backup-$(date +%Y%m%dT%H%M%S).tar.gz /app/data/to-backup
-echo "Backup finished"
-```
-
-Example python script (`scripts/cleanup.py`)
-
-```
-#!/usr/bin/env python3
-import os
-from datetime import datetime
-
-print(f"Cleanup started at {datetime.utcnow().isoformat()}Z")
-# implement cleanup logic here
-```
-
-Adding scripts to the system
-- Via UI: use the Add Script form (name, command, schedule, env, enabled). For `command` use the path where the script will be available inside the container, e.g. `/app/scripts/backup-daily.sh`.
-- Via API: POST to `/api/scripts` with a JSON body (see earlier example).
-
-Docker: frontend usage
-----------------------
-
-Single-container frontend (served by backend)
-- Many simple deployments build frontend assets into the backend image and serve static files from the same container. Set `API_URL` to the backend's internal URL when building the frontend.
-
-Separate frontend container
-- Build the frontend into a static bundle and serve with a small webserver (nginx, httpd) or `serve`.
-- Example `Dockerfile` for a static frontend (React/Vite):
-
-```
-FROM node:20 AS build
-WORKDIR /src
-COPY frontend/package*.json ./
-RUN npm ci
-COPY frontend/ .
-RUN npm run build
-
-FROM nginx:stable-alpine
-COPY --from=build /src/dist /usr/share/nginx/html
-ENV API_URL=http://backend:8080
-```
-
-Runtime: Tell the frontend where the backend is (via env var `API_URL` or a runtime-config JSON). When using `docker-compose`, set `API_URL` to `http://backend:8080` and ensure the service name matches.
-
-Docker: backend usage
----------------------
-
-Key environment variables
-- `PORT` — port the backend listens on (default `8080`).
-- `DATABASE_URL` — e.g., `sqlite:///app/data/data.db` or a Postgres DSN.
-- `SCRIPTS_DIR` — location where scripts are stored inside the container (default `/app/scripts`).
-- `LOG_DIR` — directory for run logs (default `/app/data/logs`).
-
-Recommended bind mounts
-- `-v $(pwd)/scripts:/app/scripts:ro` — your scripts (ro if you want the container to not modify them).
-- `-v $(pwd)/data:/app/data` — DB and logs persistence.
-
-Run backend locally (example)
-
-```
-docker build -t script-runner:latest .
-docker run --rm -p 8080:8080 \
-	-v ${PWD}/scripts:/app/scripts \
-	-v ${PWD}/data:/app/data \
-	-e DATABASE_URL=sqlite:///app/data/data.db \
-	-e SCRIPTS_DIR=/app/scripts \
-	--name script-runner script-runner:latest
-```
-
-Run backend + frontend with `docker-compose`
-
-```
-version: '3.8'
-services:
-	backend:
-		build: .
-		image: script-runner:latest
-		ports:
-			- 8080:8080
-		volumes:
-			- ./scripts:/app/scripts
-			- ./data:/app/data
-		environment:
-			- DATABASE_URL=sqlite:///app/data/data.db
-	frontend:
-		build:
-			context: .
-			dockerfile: frontend/Dockerfile
-		ports:
-			- 3000:80
-		environment:
-			- API_URL=http://backend:8080
-		depends_on:
-			- backend
-```
-
-Debugging & logs
-----------------
-- Backend logs: `docker logs -f script-runner` (or `docker-compose logs -f backend`).
-- Script run logs: fetch via the UI or `GET /api/scripts/:id/logs`.
-- If a script fails, inspect the exit code and last stdout/stderr recorded in logs.
-
-Safety checklist before enabling a script
-- Verify the script runs locally in a minimal container matching production environment.
-- Verify resource usage and add limits where needed (e.g., `--memory`, `--cpus`).
-- Avoid long-running interactive commands; use non-interactive flags.
-
-If you'd like, I can now scaffold a minimal FastAPI backend with APScheduler, an example frontend build, and add `Dockerfile` + `docker-compose.yml` to the repo. Shall I proceed? 
+Rebuilt on AppTemplate 0.2.0 from the FastAPI + APScheduler app (`app/main.py`, `frontend/index.html`). Everything
+the old app did works, plus accounts with roles, an audit log, failure notifications, backups, paged lists and a
+terminal client. See [CHANGELOG.md](CHANGELOG.md) for what changed and what to check when moving over. The roadmap is
+[.kanbn/plan.md](.kanbn/plan.md).
